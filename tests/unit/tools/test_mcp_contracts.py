@@ -53,9 +53,9 @@ def test_spring_tools_declare_their_row_cap():
 def test_cypher_fallback_instruction_is_not_self_contradictory():
     """The guidance read 'use the correct property names (e.g. `path` vs
     `path`)' — a corrupted instruction that teaches the model nothing."""
-    assert "`path` vs `path`" not in prompts.LLM_SYSTEM_PROMPT
-    # ...and it still tells the model to consult the schema.
-    assert "Graph Schema Reference" in prompts.LLM_SYSTEM_PROMPT
+    assert "`path` vs `path`" not in prompts.CODE_GRAPH_GUIDE
+    assert "Graph Schema Reference" in prompts.CODE_GRAPH_GUIDE
+    assert "get_graph_guide" in prompts.LLM_SYSTEM_PROMPT
 
 
 def test_every_tool_definition_has_a_matching_wrapper():

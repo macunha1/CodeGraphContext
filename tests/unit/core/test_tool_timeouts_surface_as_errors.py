@@ -24,6 +24,7 @@ from codegraphcontext.tool_definitions import TOOLS  # noqa: E402
 from codegraphcontext.utils.tool_limits import get_tool_query_timeout  # noqa: E402
 
 NO_GRAPH_READ = {
+    "get_graph_guide": "returns static schema and query guidance",
     "add_code_to_graph": "starts an indexing job (writes)",
     "add_package_to_graph": "starts an indexing job (writes)",
     "watch_directory": "starts the watcher (writes)",
