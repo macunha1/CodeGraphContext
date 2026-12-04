@@ -33,7 +33,7 @@ The backend factory in `core/__init__.py` chooses a database manager. Adapters e
 | Local engines | Server connections |
 | --- | --- |
 | FalkorDB Lite (`falkordb`) | FalkorDB Remote (`falkordb-remote`) |
-| KuzuDB (`kuzudb`) | Neo4j (`neo4j`) |
+| [KuzuDB](../guides/migrate-from-kuzudb.md) (legacy, opt-in) | Neo4j (`neo4j`) |
 | LadybugDB (`ladybugdb`) | Nornic DB (`nornic`) |
 | Relate (`relate`) | — |
 

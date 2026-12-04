@@ -24,9 +24,9 @@ An explicit `CGC_RUNTIME_DB_TYPE` override takes precedence over `DEFAULT_DATABA
 
 1. FalkorDB Remote when `FALKORDB_HOST` is configured.
 2. Relate on Windows or Python 3.10/3.11. A Relate installation/store failure is reported without silently selecting another engine.
-3. On Linux/macOS with Python 3.12+: usable FalkorDB Lite, available KuzuDB, available LadybugDB, configured Neo4j, then configured Nornic.
+3. On Linux/macOS with Python 3.12+: usable FalkorDB Lite, available LadybugDB, configured Neo4j, then configured Nornic.
 
-Python/platform dependency markers affect which drivers exist. In particular, CGC excludes Kuzu on macOS/Windows with Python 3.14+, so Ladybug can become the embedded fallback there. Some explicitly requested backends can also fall back when unavailable. Check diagnostics for the engine actually selected. See [Database Backends](../concepts/backends.md).
+KuzuDB is deprecated, requires the optional `codegraphcontext[kuzu]` installation, and is selected only explicitly. A missing Kuzu driver fails with migration guidance instead of falling back to another store. Other explicitly requested backends can still fall back when unavailable. Check diagnostics for the engine actually selected. See [Database Backends](../concepts/backends.md) and [Migrating from KuzuDB](../guides/migrate-from-kuzudb.md).
 
 ### Neo4j username key
 

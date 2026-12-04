@@ -45,7 +45,7 @@ For a fresh installation or a new global, named, or per-repository context with 
 | Linux | Relate | FalkorDB Lite |
 | macOS | Relate | FalkorDB Lite |
 
-New contexts inherit a saved `DEFAULT_DATABASE` when present. Existing context metadata retains its backend, including KuzuDB. Changing a default does not convert its store; use [bundle migration](migrate-between-backends.md). Each Relate context has its own `db/relate` directory; `RELATE_PATH` configures the global store.
+New contexts inherit a saved `DEFAULT_DATABASE` when present. Existing context metadata retains its backend. [KuzuDB contexts](migrate-from-kuzudb.md) require the optional `kuzu` extra. Changing a default does not convert its store; use [bundle migration](migrate-between-backends.md). Each Relate context has its own `db/relate` directory; `RELATE_PATH` configures the global store.
 
 ---
 
@@ -133,7 +133,7 @@ cgc stats
 ### Create a Named Context
 Create a context and optionally specify its target database driver and storage path:
 ```bash
-cgc context create mobile-app --database kuzudb   # Or use shorthand aliases: --db, -db, -d
+cgc context create mobile-app --database ladybugdb   # Or use shorthand aliases: --db, -db, -d
 cgc context create fast-app --db-path /mnt/fast/cgc
 ```
 

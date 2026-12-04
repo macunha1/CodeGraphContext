@@ -106,7 +106,7 @@ cgc analyze callers main
 
 Replace `main` with a symbol in your project. `codegraphcontext` and `cgc` are equivalent entry points. For an isolated CLI installation use `pipx install codegraphcontext`; the installed MCP server still launches with `cgc mcp start`. For one-off execution use `uvx codegraphcontext --help`. See the [installation guide](docs/docs/getting-started/installation.md).
 
-A standard install includes and selects **Relate** on Windows and on Python 3.10/3.11. Linux/macOS with Python 3.12+ default to usable **FalkorDB Lite**, with available KuzuDB, LadybugDB, or configured servers as fallbacks. Saved backend selections and existing contexts keep their engine. Run `cgc doctor` to check your environment; see the [default matrix](#database-options) and [selection rules](docs/docs/concepts/backends.md#selection-and-fallback-order).
+A standard install includes and selects **Relate** on Windows and on Python 3.10/3.11. Linux/macOS with Python 3.12+ default to usable **FalkorDB Lite**, with LadybugDB or configured servers as fallbacks. Saved backend selections and existing contexts keep their engine. Run `cgc doctor` to check your environment; see the [default matrix](#database-options) and [selection rules](docs/docs/concepts/backends.md#selection-and-fallback-order).
 
 If your shell cannot find `cgc`, check the active environment and its scripts directory (`command -v cgc` on Linux/macOS, `where cgc` in Windows Command Prompt). IDEs may need the executable's absolute path.
 
@@ -232,8 +232,8 @@ Relate is included in the standard install wherever it is the default. On Linux/
 | --- | --- | --- |
 | Relate | `relate` | Native in-process Cypher graph; default on Windows and Python 3.10/3.11. Optional elsewhere through the `relate` extra. |
 | FalkorDB Lite | `falkordb` | Local worker; typical default on Linux/macOS with Python 3.12+ and a usable `falkordblite` installation. |
-| KuzuDB | `kuzudb` | Local native alternative or fallback where its driver is available. CGC excludes it on macOS/Windows with Python 3.14+. |
-| LadybugDB | `ladybugdb` | Local native property graph; an explicit option or fallback when Kuzu is unavailable. |
+| KuzuDB (deprecated) | `kuzudb` | Explicit legacy access with the optional `kuzu` extra. [Migrate an existing store](docs/docs/guides/migrate-from-kuzudb.md) before switching engines. |
+| LadybugDB | `ladybugdb` | Native property graph and embedded fallback when FalkorDB Lite is unavailable. |
 | FalkorDB Remote | `falkordb-remote` | FalkorDB server selected with its host, port, authentication, and graph settings. |
 | Neo4j | `neo4j` | Bolt server; configure an existing instance or run `cgc neo4j setup`. |
 | Nornic DB | `nornic` | Neo4j-compatible Bolt server configured through `NORNIC_*` settings. |

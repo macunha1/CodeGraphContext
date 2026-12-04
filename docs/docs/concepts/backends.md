@@ -8,8 +8,8 @@ CGC can keep a code graph in a local engine or connect to a graph server. Choose
 | --- | --- | --- | --- |
 | Relate | `relate` | Native in-process Cypher graph | Default and included on Windows and Python 3.10/3.11. Elsewhere use `pip install 'codegraphcontext[relate]'`. One writer, concurrent read-only snapshots; graph fits in memory. See [Relate](../guides/relate.md). |
 | FalkorDB Lite | `falkordb` | Local engine managed by CGC | Unix, Python 3.12+; requires a usable native worker. |
-| KuzuDB | `kuzudb` | Native in-process property graph | Driver availability depends on Python and platform. CGC excludes Kuzu on macOS/Windows with Python 3.14+. |
-| LadybugDB | `ladybugdb` | Native in-process property graph | Embedded alternative when a compatible native library is available; use CGC's declared package bounds. |
+| LadybugDB | `ladybugdb` | Native in-process property graph | Maintained embedded fallback; requires a compatible native library and CGC's declared package bounds. |
+| KuzuDB (deprecated) | `kuzudb` | Legacy native property graph | Explicit selection only through the optional `kuzu` extra. See the [migration guide](../guides/migrate-from-kuzudb.md). |
 | FalkorDB Remote | `falkordb-remote` | Redis-compatible graph server | Configure `FALKORDB_HOST` and connection settings. |
 | Neo4j | `neo4j` | Bolt graph server | Configure URI, username and password, or use `cgc neo4j setup`. |
 | Nornic DB | `nornic` | Neo4j-compatible Bolt server | CGC connects through the Neo4j Python driver using `NORNIC_*` settings. |
@@ -46,9 +46,15 @@ Select one local backend:
 cgc config db falkordb
 cgc config db relate
 # Or, when the corresponding native driver is available:
-cgc config db kuzudb
 cgc config db ladybugdb
 ```
+
+KuzuDB remains accessible during the migration window through an explicit
+`cgc config db kuzudb` selection and the optional `codegraphcontext[kuzu]`
+installation. CGC warns on selection. A missing Kuzu driver stops startup with migration guidance.
+The shared embedded adapter and its compatibility coverage remain in place.
+Kuzu and Ladybug storage formats differ; use [bundle migration](../guides/migrate-from-kuzudb.md)
+to transfer an existing graph before switching its backend.
 
 ## Server connections
 
@@ -97,7 +103,7 @@ The default for a fresh installation or new context is:
 1. `CGC_RUNTIME_DB_TYPE` selects a per-invocation backend, including CLI `--database` choices.
 2. `DEFAULT_DATABASE` selects the configured default (`cgc config db`).
 3. Without either override, `FALKORDB_HOST` selects remote FalkorDB.
-4. On Windows or Python 3.10/3.11, CGC uses Relate. On Linux/macOS with Python 3.12+, it tries usable FalkorDB Lite, available KuzuDB, available LadybugDB, configured Neo4j, then configured Nornic.
+4. On Windows or Python 3.10/3.11, CGC uses Relate. On Linux/macOS with Python 3.12+, it tries usable FalkorDB Lite, available LadybugDB, configured Neo4j, then configured Nornic.
 
 New global, named and per-repository contexts use the platform/Python default unless a
 backend is configured. Existing contexts and saved backend choices retain their

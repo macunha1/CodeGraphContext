@@ -44,6 +44,7 @@ nav:
     - Portable CGC Bundles: guides/bundles.md
     - Website Playground: guides/playground.md
     - Migrate Between Backends: guides/migrate-between-backends.md
+    - Migrating from KuzuDB: guides/migrate-from-kuzudb.md
     - Interactive Visualization: guides/visualization.md
     - Datasource Indexing: guides/datasource-indexing.md
     - Developer Onboarding: guides/onboarding-codebase.md

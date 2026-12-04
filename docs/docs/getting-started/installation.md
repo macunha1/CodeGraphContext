@@ -33,7 +33,7 @@ pip install codegraphcontext
 
 A standard CGC installation resolves the drivers permitted by its Python and platform dependency markers. Avoid independently upgrading native drivers past CGC's declared bounds; [pyproject.toml](https://github.com/CodeGraphContext/CodeGraphContext/blob/main/pyproject.toml) is authoritative.
 
-On Windows and on Python 3.10/3.11, CGC includes and selects Relate by default. On Linux/macOS with Python 3.12+, CGC tries available FalkorDB Lite first. If Lite is unavailable there, it considers available KuzuDB and LadybugDB engines before configured graph servers. Kuzu is excluded from CGC installs on macOS/Windows with Python 3.14+, where Ladybug provides an embedded alternative. Saved choices and existing contexts are preserved. See [Database Backends](../concepts/backends.md) and run `cgc doctor` to verify the actual engine.
+On Windows and on Python 3.10/3.11, CGC includes and selects Relate by default. On Linux/macOS with Python 3.12+, CGC tries available FalkorDB Lite first. If Lite is unavailable, it tries LadybugDB before configured graph servers. KuzuDB requires the optional `kuzu` extra and [explicit legacy selection](../guides/migrate-from-kuzudb.md). Saved choices and existing contexts are preserved. See [Database Backends](../concepts/backends.md) and run `cgc doctor` to verify the actual engine.
 
 | Platform | Python 3.10 / 3.11 | Python 3.12+ |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Set your preferred default database backend in the global configuration:
 
 ```bash
 cgc config db falkordb         # FalkorDB Lite (Unix default on Python 3.12+)
-cgc config db kuzudb          # KuzuDB (where a compatible driver is available)
+cgc config db kuzudb          # Legacy access only with the kuzu extra
 cgc config db ladybugdb       # LadybugDB
 cgc config db relate          # Relate (Windows and Python 3.10/3.11 default)
 cgc config db falkordb-remote # Remote FalkorDB server

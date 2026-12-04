@@ -507,7 +507,7 @@ def _load_credentials(cli_context_flag: Optional[str] = None):
         try:
             from codegraphcontext.core import get_database_manager
             _mgr = get_database_manager()
-            default_db = _mgr.get_backend_type()   # e.g. 'falkordb' / 'kuzudb'
+            default_db = _mgr.get_backend_type()   # e.g. 'falkordb' / 'ladybugdb'
         except Exception:
             # Factory failed entirely — still show a best-guess
             default_db = config_manager.default_database()
@@ -608,7 +608,7 @@ def config_db(backend: str = typer.Argument(..., help=config_manager.DATABASE_CL
     Examples:
         cgc config db neo4j
         cgc config db falkordb
-        cgc config db kuzudb
+        cgc config db ladybugdb
     """
     backend = backend.lower()
     if backend not in config_manager.SUPPORTED_DATABASES:
@@ -616,6 +616,11 @@ def config_db(backend: str = typer.Argument(..., help=config_manager.DATABASE_CL
         console.print("Must be one of: " + ", ".join(config_manager.SUPPORTED_DATABASES))
         raise typer.Exit(code=1)
     
+    if backend == "kuzudb":
+        console.print(
+            "[yellow]KuzuDB is deprecated and requires the optional kuzu extra. "
+            "Use 'cgc bundle migrate' to copy existing graphs to a maintained backend.[/yellow]"
+        )
     updated = config_manager.set_config_value("DEFAULT_DATABASE", backend)
     if not updated:
         console.print(f"[bold red]Failed to switch default database to {backend}[/bold red]")

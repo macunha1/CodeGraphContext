@@ -20,6 +20,11 @@ Root options precede the command, for example `cgc --database ladybugdb --db-pat
 
 Use `cgc version` (or `cgc --version`) to print your installed package version. This may differ from the documentation source version shown in the header.
 
+`kuzudb` is deprecated and requires an explicit selection plus the optional
+`codegraphcontext[kuzu]` installation in a compatible environment. Follow
+[Migrating from KuzuDB](../guides/migrate-from-kuzudb.md) to transfer an existing graph
+before switching its backend or path.
+
 ---
 
 ## Core Index & Lifecycle
