@@ -26,10 +26,29 @@ def make_server(tmp_path):
 
 def test_allow_list_filters_discovery_and_calls(monkeypatch, tmp_path):
     monkeypatch.setenv("CGC_ENABLED_TOOLS", "find_code, get_graph_guide")
-    server = make_server(tmp_path)
+    with patch("codegraphcontext.server.discover_child_contexts") as discover:
+        server = make_server(tmp_path)
+        discover.assert_not_called()
     assert set(server.tools) == {"find_code", "get_graph_guide"}
     result = asyncio.run(server.handle_tool_call("delete_repository", {"repo_path": "."}))
     assert "disabled" in result["error"]
+
+
+@pytest.mark.parametrize("enabled", ["discover_codegraph_contexts", "switch_context"])
+def test_workspace_hint_waits_for_a_graph_call_and_only_suggests_enabled_tools(tmp_path, monkeypatch, enabled):
+    monkeypatch.setenv("CGC_ENABLED_TOOLS", f"get_graph_guide,find_code,{enabled}")
+    (tmp_path / "orders" / ".codegraphcontext").mkdir(parents=True)
+    server = make_server(tmp_path)
+    guide = asyncio.run(server.handle_tool_call("get_graph_guide", {}))
+    assert set(guide) == {"guide"}
+    with patch.object(server, "find_code_tool", side_effect=lambda **kwargs: {"results": []}):
+        first = asyncio.run(server.handle_tool_call("find_code", {"query": "example"}))
+        second = asyncio.run(server.handle_tool_call("find_code", {"query": "example"}))
+    hint = first["_context_discovery_note"]
+    assert "orders" in hint
+    for name in ("discover_codegraph_contexts", "switch_context"):
+        assert (name in hint) == (name == enabled)
+    assert "_context_discovery_note" not in second
 
 
 @pytest.mark.parametrize("selection", ["find_cdoe", ", ,"])

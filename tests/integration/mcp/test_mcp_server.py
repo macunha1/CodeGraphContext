@@ -14,7 +14,8 @@ class TestMCPServer:
     """
 
     @pytest.fixture
-    def mock_server(self):
+    def mock_server(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("CGC_ENABLED_TOOLS", raising=False)
         with patch('codegraphcontext.server.get_database_manager') as mock_get_db:
             mock_db = MagicMock()
             mock_get_db.return_value = mock_db
@@ -24,12 +25,7 @@ class TestMCPServer:
                  patch('codegraphcontext.server.CodeFinder'), \
                  patch('codegraphcontext.server.CodeWatcher'):
                 
-                server = MCPServer()
-                # Mock handle_tool_call to avoid needing to mock every handler import
-                # BUT here we want to test handle_tool_call logic too? 
-                # Let's mock the internal handlers instead.
-                
-                return server
+                return MCPServer(cwd=tmp_path)
 
     def test_initialize_returns_result_not_internal_error(self, mock_server, monkeypatch, capsys):
         """The stdio `initialize` handshake must return a result, not an internal error.
@@ -71,7 +67,6 @@ class TestMCPServer:
         assert len(LLM_SYSTEM_PROMPT) < len(CODE_GRAPH_GUIDE) / 5
 
     def test_initialize_preserves_project_instructions_once(self, mock_server, tmp_path, monkeypatch, capsys):
-        mock_server.cwd = tmp_path
         mock_server.tools.pop("get_graph_guide")
         (tmp_path / ".cgc").mkdir()
         (tmp_path / ".cgc" / "config.json").write_text('{"prompts": ["project.md"]}', encoding="utf-8")

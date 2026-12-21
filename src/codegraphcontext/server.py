@@ -224,7 +224,7 @@ class MCPServer:
             self.db_manager = get_database_manager(db_path=ctx.db_path)
             self.db_manager.get_driver()
 
-            if not ctx.is_local:
+            if not ctx.is_local and ("switch_context" in self.tools or "discover_codegraph_contexts" in self.tools):
                 try:
                     children = discover_child_contexts(self.cwd, max_depth=1)
                     if children:
@@ -715,15 +715,14 @@ class MCPServer:
             result = {**result, "success": False, "error": result["results"]["error"]}
 
         if self._context_note_pending and tool_name not in (
-            "discover_codegraph_contexts", "switch_context"
+            "discover_codegraph_contexts", "switch_context", "get_graph_guide"
         ):
             names = [c["repo_name"] for c in self.discovered_child_contexts]
-            note = (
-                "NOTE: No CodeGraphContext database was found at the current workspace root. "
-                f"However, the following child directories have indexed databases: {names}. "
-                "Use the `switch_context` tool to connect to one, or "
-                "`discover_codegraph_contexts` for a deeper scan."
-            )
+            note = f"No database at the workspace root. Indexed child directories include {names}."
+            if "switch_context" in self.tools:
+                note += " Use `switch_context` to connect to one."
+            if "discover_codegraph_contexts" in self.tools:
+                note += " Use `discover_codegraph_contexts` for a deeper scan."
             if isinstance(result, dict):
                 result["_context_discovery_note"] = note
             self._context_note_pending = False
