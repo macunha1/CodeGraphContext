@@ -38,12 +38,51 @@ def selection(monkeypatch):
 
 
 @pytest.mark.parametrize("requested", [None, "falkordb"])
-def test_installed_kuzu_is_never_an_implicit_choice(selection, monkeypatch, requested):
+def test_installed_kuzu_is_never_an_implicit_choice(selection, monkeypatch, requested, tmp_path):
     if requested:
         monkeypatch.setenv("CGC_RUNTIME_DB_TYPE", requested)
-    manager = core.get_database_manager("/project/db/falkordb")
+    manager = core.get_database_manager(str(tmp_path / "falkordb"))
     assert manager.backend == "ladybugdb"
-    assert manager.db_path == "/project/db/ladybugdb"
+    assert manager.db_path == str(tmp_path / "ladybugdb")
+
+
+def test_unavailable_requested_engine_preserves_custom_store(selection, monkeypatch, tmp_path):
+    monkeypatch.setenv("CGC_RUNTIME_DB_TYPE", "falkordb")
+    manager = core.get_database_manager(str(tmp_path / "orders"))
+    assert manager.db_path == str(tmp_path / "orders.ladybugdb")
+
+
+def test_failed_automatic_engine_uses_a_separate_path(selection, monkeypatch, tmp_path):
+    from codegraphcontext.core import database_falkordb
+
+    class BrokenFalkor:
+        def __init__(self, db_path):
+            self.db_path = db_path
+
+        def get_driver(self):
+            raise database_falkordb.FalkorDBUnavailableError("worker unavailable")
+
+    monkeypatch.setattr(core, "is_falkordb_usable", lambda: True)
+    monkeypatch.setattr(database_falkordb, "FalkorDBManager", BrokenFalkor)
+    manager = core.get_database_manager(str(tmp_path / "orders"))
+    assert manager.db_path == str(tmp_path / "orders.ladybugdb")
+
+
+def test_first_available_engine_keeps_unassigned_path(selection, tmp_path):
+    path = str(tmp_path / "orders")
+    assert core.get_database_manager(path).db_path == path
+
+
+def test_fallback_rejects_a_symlink_back_to_the_source(selection, monkeypatch, tmp_path):
+    monkeypatch.setenv("CGC_RUNTIME_DB_TYPE", "falkordb")
+    source = tmp_path / "orders"
+    source.mkdir()
+    try:
+        (tmp_path / "orders.ladybugdb").symlink_to(source, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Directory symlinks unavailable: {exc}")
+    with pytest.raises(ValueError, match="original database"):
+        core.get_database_manager(str(source))
 
 
 @pytest.mark.parametrize("requested", [None, "falkordb"])
@@ -69,9 +108,9 @@ def test_explicit_kuzu_preserves_the_store_and_warns(selection, monkeypatch, set
 
 
 @pytest.mark.parametrize("source_name", ["kuzudb", "kuzudb.db", "falkordb", "falkordb.db"])
-def test_maintained_backend_never_opens_a_conventional_legacy_path(selection, source_name):
-    manager = core.get_database_manager(f"/project/db/{source_name}")
-    assert manager.db_path == "/project/db/ladybugdb"
+def test_maintained_backend_never_opens_a_conventional_legacy_path(selection, source_name, tmp_path):
+    manager = core.get_database_manager(str(tmp_path / source_name))
+    assert manager.db_path == str(tmp_path / "ladybugdb")
 
 
 def test_normal_install_excludes_archived_engine_but_keeps_legacy_extra():

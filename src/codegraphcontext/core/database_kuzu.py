@@ -22,7 +22,7 @@ KUZU_SPEC = EmbeddedBackendSpec(
     path_env_var="KUZUDB_PATH",
     config_key="KUZUDB_PATH",
     default_dir="kuzudb",
-    install_hint="Install 'codegraphcontext[kuzu]' in a compatible Python environment for legacy access or migration",
+    install_hint="Run python -m pip install '.[kuzu]' from the fork in a compatible environment for legacy access",
 )
 
 

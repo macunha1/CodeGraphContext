@@ -23,7 +23,7 @@ from rich.progress import (
     MofNCompleteColumn,
 )
 
-from ..core import get_database_manager
+from ..core import _fallback_db_path_for, get_database_manager
 from ..core.repository_stats import repository_stats
 from ..gateway_discovery import GatewayReadError, try_gateway_read
 from ..core.jobs import JobManager
@@ -58,10 +58,7 @@ def _ladybug_fallback_path(ctx: ResolvedContext) -> Optional[str]:
     """Keep fallback storage separate from the failed engine's directory."""
     source_path = os.getenv("CGC_RUNTIME_DB_PATH") or ctx.db_path
     if source_path:
-        path = Path(source_path).expanduser().resolve()
-        if path.name.lower() in {"falkordb", "falkordb.db", "neo4j"}:
-            return str(path.parent / "ladybugdb")
-        return str(path.with_name(f"{path.name}.ladybugdb"))
+        return _fallback_db_path_for(source_path, "ladybugdb")
     try:
         from .config_manager import _default_global_db_path
         return _default_global_db_path("ladybugdb")

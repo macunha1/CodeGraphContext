@@ -92,6 +92,12 @@ Use the appropriate authentication and transport settings for your deployment. S
 
 ## Selection and fallback order
 
+If a requested or failed FalkorDB Lite store needs a LadybugDB fallback,
+CGC uses a sibling directory named `ladybugdb` for conventional paths. A
+custom path such as `/data/orders` gets a separate `/data/orders.ladybugdb`
+store. This leaves the original graph in place. Use bundle migration to
+copy the data before switching engines permanently.
+
 The default for a fresh installation or new context is:
 
 | Platform | Python 3.10 / 3.11 | Python 3.12+ |

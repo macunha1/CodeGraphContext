@@ -17,11 +17,20 @@ When neither is set, implicit selection:
 import os
 import platform
 from pathlib import Path
-from typing import Union, Optional
+from typing import TYPE_CHECKING, Optional, Union
 import importlib
 import importlib.util
 import functools
 from .backend_defaults import default_database
+
+if TYPE_CHECKING:
+    from .database import DatabaseManager
+    from .database_falkordb import FalkorDBManager
+    from .database_falkordb_remote import FalkorDBRemoteManager
+    from .database_kuzu import KuzuDBManager
+    from .database_ladybug import LadybugDBManager
+    from .database_nornic import NornicDBManager
+    from .database_relate import RelateDBManager
 
 # Retained for compatibility with callers that inspect this module attribute.
 # FalkorDB startup failures are now tracked by FalkorDBManager per database
@@ -29,27 +38,27 @@ from .backend_defaults import default_database
 _FALKORDB_DISABLED = False
 
 
-def _fallback_db_path_for(db_path: Optional[str], target_backend: str) -> Optional[str]:
-    """
-    Adjust a conventional embedded db_path when selecting a different backend.
+def _fallback_db_path_for(db_path: str | None, target_backend: str, *, replacing_store: bool = True) -> str | None:
+    """Keep a replacement engine out of the original store.
 
-    Default DB paths embed the backend name as the last path segment
-    (e.g. ``…/db/falkordb`` or the legacy ``…/global/falkordb.db``). Reusing such
-    a path for another backend would open incompatible storage, so swap the
-    trailing segment for the target backend's name. Custom paths are unchanged.
+    When no engine was requested or attempted, an unlabelled custom path
+    belongs to the first available engine and stays unchanged.
     """
     if not db_path:
         return db_path
-    p = Path(db_path)
-    if p.name.lower() in ('falkordb', 'falkordb.db', 'kuzudb', 'kuzudb.db'):
-        from codegraphcontext.utils.debug_log import warning_logger
-        new_path = str(p.parent / target_backend)
-        warning_logger(
-            f"Database backend replacement: using '{new_path}' for '{target_backend}' "
-            f"instead of the incompatible storage at '{db_path}'."
-        )
-        return new_path
-    return db_path
+    from codegraphcontext.utils.debug_log import warning_logger
+
+    source = Path(db_path).expanduser().resolve()
+    if source.name.lower() in {"falkordb", "falkordb.db", "kuzudb", "kuzudb.db", "neo4j"}:
+        target = source.parent / target_backend
+    elif replacing_store:
+        target = source.with_name(f"{source.name}.{target_backend}")
+    else:
+        return db_path
+    if target.resolve() == source:
+        raise ValueError(f"Fallback path {target} resolves to the original database {source}.")
+    warning_logger(f"Database backend replacement: using '{target}' for '{target_backend}' instead of '{db_path}'.")
+    return str(target)
 
 
 def _try_fallback_backends(db_path: Optional[str], candidates, *, reason: str):
@@ -216,7 +225,7 @@ def get_database_manager(db_path: Optional[str] = None) -> Union['DatabaseManage
                 raise ValueError(
                     "Database set to 'kuzudb' but Kùzu is not installed. "
                     "KuzuDB is deprecated and is no longer installed by default.\n"
-                    "For legacy access, install 'codegraphcontext[kuzu]' in a compatible Python environment. "
+                    "For legacy access, run python -m pip install '.[kuzu]' from the fork in a compatible environment. "
                     "Use 'cgc bundle migrate' with --source-python to migrate an existing store; "
                     "select 'ladybugdb' for new embedded databases."
                 )
@@ -287,7 +296,7 @@ def get_database_manager(db_path: Optional[str] = None) -> Union['DatabaseManage
             if not _is_ladybugdb_available():
                 raise ValueError(
                     f"Database set to 'ladybugdb' but {ladybugdb_unavailable_reason() or 'LadybugDB is not available'}.\n"
-                    "Run 'pip install codegraphcontext[ladybug]', or configure another maintained backend."
+                    "Run python -m pip install '.[ladybug]' from the fork or configure another maintained backend."
                 )
             from .database_ladybug import LadybugDBManager
             info_logger(f"Using LadybugDB (explicit) at {db_path or 'default path'}")
@@ -307,7 +316,8 @@ def get_database_manager(db_path: Optional[str] = None) -> Union['DatabaseManage
         return RelateDBManager(db_path=db_path)
 
     # Implicit: FalkorDB Lite on Unix when available (typical embedded default there)
-    if is_falkordb_usable():
+    attempted_falkordb = is_falkordb_usable()
+    if attempted_falkordb:
         from .database_falkordb import FalkorDBManager, FalkorDBUnavailableError
         try:
             mgr = FalkorDBManager(db_path=db_path)
@@ -324,7 +334,7 @@ def get_database_manager(db_path: Optional[str] = None) -> Union['DatabaseManage
     # Implicit: LadybugDB when available
     if _is_ladybugdb_available():
         from .database_ladybug import LadybugDBManager
-        ladybug_path = _fallback_db_path_for(db_path, 'ladybugdb')
+        ladybug_path = _fallback_db_path_for(db_path, "ladybugdb", replacing_store=attempted_falkordb)
         info_logger(f"Using LadybugDB (default) at {ladybug_path or 'default path'}")
         return LadybugDBManager(db_path=ladybug_path)
 
@@ -341,7 +351,7 @@ def get_database_manager(db_path: Optional[str] = None) -> Union['DatabaseManage
         return NornicDBManager()
 
     error_msg = "No database backend available.\n"
-    error_msg += "Recommended: Install LadybugDB ('pip install codegraphcontext[ladybug]')\n"
+    error_msg += "Install LadybugDB from the fork with python -m pip install '.[ladybug]'\n"
 
     if platform.system() != "Windows":
         error_msg += "Alternative: Install FalkorDB Lite ('pip install falkordblite')\n"
