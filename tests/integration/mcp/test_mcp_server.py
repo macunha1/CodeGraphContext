@@ -70,9 +70,12 @@ class TestMCPServer:
         assert len(LLM_SYSTEM_PROMPT) < 1000
         assert len(LLM_SYSTEM_PROMPT) < len(CODE_GRAPH_GUIDE) / 5
 
-    def test_initialize_preserves_project_instructions_once(self, mock_server, monkeypatch, capsys):
-        instructions = "Project-specific guidance\n" + "Use get_graph_guide for the schema."
-        monkeypatch.setattr("codegraphcontext.server.build_system_prompt", lambda: instructions)
+    def test_initialize_preserves_project_instructions_once(self, mock_server, tmp_path, monkeypatch, capsys):
+        mock_server.cwd = tmp_path
+        mock_server.tools.pop("get_graph_guide")
+        (tmp_path / ".cgc").mkdir()
+        (tmp_path / ".cgc" / "config.json").write_text('{"prompts": ["project.md"]}', encoding="utf-8")
+        (tmp_path / "project.md").write_text("Project-specific guidance", encoding="utf-8")
         request = {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {}}
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(request) + "\n"))
 
@@ -81,8 +84,9 @@ class TestMCPServer:
 
         asyncio.run(initialize())
         response = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-        assert response["result"]["instructions"] == instructions
-        assert instructions not in json.dumps(response["result"]["serverInfo"])
+        assert response["result"]["instructions"].startswith("# Custom Instructions 1\n\nProject-specific guidance")
+        assert json.dumps(response).count("Project-specific guidance") == 1
+        assert "get_graph_guide" not in response["result"]["instructions"]
 
     def test_tool_routing(self, mock_server):
         """Test that handle_tool_call routes to the correct internal method."""

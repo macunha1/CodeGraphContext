@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 from dataclasses import asdict
 
-from typing import Any, Dict, Coroutine, Optional, List, Set
+from typing import Any, Dict, Optional, List
 
 from .utils.gcf_encoder import encode_response
 
@@ -32,6 +32,7 @@ from .cli.config_manager import (
 
 # Import Tool Definitions and Handlers
 from .tool_definitions import TOOLS
+from .tool_selection import select_tools
 from jsonschema import Draft202012Validator
 from .tools.handlers import (
     analysis_handlers,
@@ -210,7 +211,7 @@ class MCPServer:
         self._gateway_owner = None
         self.discovered_child_contexts: List[dict] = []
         self._context_note_pending = False
-        self.disabled_tools: Set[str] = set()
+        self.tools = select_tools(self.cwd, os.getenv("CGC_ENABLED_TOOLS"))
 
         try:
             ctx = resolve_context(cwd=self.cwd)
@@ -249,91 +250,6 @@ class MCPServer:
         self.graph_builder = GraphBuilder(self.db_manager, self.job_manager, loop)
         self.code_finder = CodeFinder(self.db_manager)
         self.code_watcher = CodeWatcher(self.graph_builder, self.job_manager)
-        
-        # Define the tool manifest that will be exposed to the AI assistant.
-        self._init_tools()
-
-    def _init_tools(self):
-        """
-        Defines the complete tool manifest for the LLM.
-        """
-        self.disabled_tools = self._load_disabled_tools()
-        enabled_tools = os.environ.get("CGC_ENABLED_TOOLS", "").strip()
-        if enabled_tools:
-            requested = {name.strip() for name in enabled_tools.split(",") if name.strip()}
-            unknown = requested - TOOLS.keys()
-            if not requested or unknown:
-                raise ValueError(f"CGC_ENABLED_TOOLS must name known tools; unknown tools: {sorted(unknown)}")
-            self.disabled_tools.update(TOOLS.keys() - requested)
-        self.tools = {
-            name: definition
-            for name, definition in TOOLS.items()
-            if name not in self.disabled_tools
-        }
-
-    def _normalize_tool_name(self, name: Any) -> Optional[str]:
-        """Normalize tool names from mcp.json to internal tool identifiers."""
-        if not isinstance(name, str):
-            return None
-
-        normalized = name.strip()
-        if not normalized:
-            return None
-
-        if normalized.startswith("codegraphcontext_"):
-            normalized = normalized[len("codegraphcontext_"):]
-
-        aliases = {
-            "add_code_to_folder": "add_code_to_graph",
-        }
-
-        return aliases.get(normalized, normalized)
-
-    def _load_disabled_tools(self) -> Set[str]:
-        """Load disabled tool names from `<cwd>/mcp.json` config."""
-        mcp_file = self.cwd / "mcp.json"
-        if not mcp_file.exists():
-            return set()
-
-        try:
-            with open(mcp_file, "r", encoding="utf-8") as f:
-                mcp_config = json.load(f)
-        except Exception as exc:
-            warning_logger(f"Failed to read {mcp_file}: {exc}")
-            return set()
-
-        disabled_tools = (
-            mcp_config
-            .get("mcpServers", {})
-            .get("CodeGraphContext", {})
-            .get("tools", {})
-            .get("disabledTools", [])
-        )
-
-        if not isinstance(disabled_tools, list):
-            warning_logger("mcp.json tools.disabledTools must be a list; ignoring invalid value.")
-            return set()
-
-        normalized_disabled: Set[str] = set()
-        unknown_tools: List[str] = []
-
-        for name in disabled_tools:
-            normalized_name = self._normalize_tool_name(name)
-            if not normalized_name:
-                continue
-
-            if normalized_name in TOOLS:
-                normalized_disabled.add(normalized_name)
-            else:
-                unknown_tools.append(str(name))
-
-        if unknown_tools:
-            warning_logger(
-                "Ignoring unknown tools in mcp.json tools.disabledTools: "
-                + ", ".join(sorted(set(unknown_tools)))
-            )
-
-        return normalized_disabled
 
     def _get_version(self) -> str:
         try:
@@ -755,8 +671,11 @@ class MCPServer:
         """
         if not isinstance(tool_name, str):
             return {"error": "Tool name must be a string", "error_type": "invalid_arguments"}
-        if tool_name in self.disabled_tools:
-            return {"error": f"Tool '{tool_name}' is disabled by the server tool configuration."}
+        definition = self.tools.get(tool_name)
+        if definition is None:
+            if tool_name in TOOLS:
+                return {"error": f"Tool '{tool_name}' is disabled by the server tool configuration."}
+            return {"error": f"Unknown tool: {tool_name}", "error_type": "unknown_tool"}
 
         # Normalize path/repo_path aliasing: tool schemas declare `repo_path`
         # while several handlers read `path` (and vice versa). Skip the
@@ -774,10 +693,8 @@ class MCPServer:
             elif "path" in args and "repo_path" not in args and not path_means_file:
                 args["repo_path"] = args["path"]
 
-        definition = TOOLS.get(tool_name) if isinstance(tool_name, str) else None
-        if definition is None:
-            return {"error": f"Unknown tool: {tool_name}", "error_type": "unknown_tool"}
-        errors = sorted(Draft202012Validator(definition["inputSchema"]).iter_errors(args), key=lambda e: str(list(e.absolute_path)))
+        validator = Draft202012Validator(definition["inputSchema"])
+        errors = sorted(validator.iter_errors(args), key=lambda error: str(list(error.absolute_path)))
         if errors:
             return {
                 "error": "Invalid tool arguments",
@@ -785,73 +702,39 @@ class MCPServer:
                 "details": [{"path": list(e.absolute_path), "message": e.message} for e in errors],
             }
 
-        tool_map: Dict[str, Coroutine] = {
-            "get_graph_guide": self.get_graph_guide_tool,
-            "add_package_to_graph": self.add_package_to_graph_tool,
-            "find_dead_code": self.find_dead_code_tool,
-            "find_code": self.find_code_tool,
-            "analyze_code_relationships": self.analyze_code_relationships_tool,
-            "watch_directory": self.watch_directory_tool,
-            "execute_cypher_query": self.execute_cypher_query_tool,
-            "add_code_to_graph": self.add_code_to_graph_tool,
-            "check_job_status": self.check_job_status_tool,
-            "list_jobs": self.list_jobs_tool,
-            "calculate_cyclomatic_complexity": self.calculate_cyclomatic_complexity_tool,
-            "find_most_complex_functions": self.find_most_complex_functions_tool,
-            "list_indexed_repositories": self.list_indexed_repositories_tool,
-            "delete_repository": self.delete_repository_tool,
-            "visualize_graph_query": self.visualize_graph_query_tool,
-            "list_watched_paths": self.list_watched_paths_tool,
-            "unwatch_directory": self.unwatch_directory_tool,
-            "load_bundle": self.load_bundle_tool,
-            "search_registry_bundles": self.search_registry_bundles_tool,
-            "get_repository_stats": self.get_repository_stats_tool,
-            "list_graphs": self.list_graphs_tool,
-            "discover_codegraph_contexts": self.discover_codegraph_contexts_tool,
-            "switch_context": self.switch_context_tool,
-            "generate_report": self.generate_report_tool,
-            "find_java_spring_endpoints": self.find_java_spring_endpoints_tool,
-            "find_java_spring_beans": self.find_java_spring_beans_tool,
-            "find_datasource_nodes": self.find_datasource_nodes_tool,
-            "simulate_metrics": self.simulate_metrics_tool,
-            "simulate_architectural_change": self.simulate_architectural_change_tool,
-            "analyze_architectural_evolution": self.analyze_architectural_evolution_tool,
-        }
-        handler = tool_map.get(tool_name)
-        if handler:
-            # The read-query ceiling is per tool (core/read_timeout.py):
-            # to_thread copies this context, so read_driver() in the handler's
-            # thread sees the tool name. A read that timed out anywhere in the
-            # call makes the answer the uniform timeout error, whatever the
-            # handler did with the exception (wrapped it, fell back, …).
-            with tool_call_scope(tool_name) as timeouts:
-                try:
-                    result = await asyncio.to_thread(handler, **args)
-                except ReadQueryTimeout as exc:
-                    result = timeout_error(exc)
-            if timeouts and not (isinstance(result, dict) and result.get("timed_out")):
-                extra = {"query": result["query"]} if isinstance(result, dict) and "query" in result else {}
-                result = timeout_error(timeouts[0], **extra)
-            if isinstance(result, dict) and isinstance(result.get("results"), dict) and result["results"].get("error"):
-                result = {**result, "success": False, "error": result["results"]["error"]}
+        # Only registered, enabled names reach dispatch. Each catalog entry has a tested wrapper.
+        handler = getattr(self, f"{tool_name}_tool")
+        # The read-query ceiling is per tool (core/read_timeout.py):
+        # to_thread copies this context, so read_driver() in the handler's
+        # thread sees the tool name. A read that timed out anywhere in the
+        # call makes the answer the uniform timeout error, whatever the
+        # handler did with the exception (wrapped it, fell back, …).
+        with tool_call_scope(tool_name) as timeouts:
+            try:
+                result = await asyncio.to_thread(handler, **args)
+            except ReadQueryTimeout as exc:
+                result = timeout_error(exc)
+        if timeouts and not (isinstance(result, dict) and result.get("timed_out")):
+            extra = {"query": result["query"]} if isinstance(result, dict) and "query" in result else {}
+            result = timeout_error(timeouts[0], **extra)
+        if isinstance(result, dict) and isinstance(result.get("results"), dict) and result["results"].get("error"):
+            result = {**result, "success": False, "error": result["results"]["error"]}
 
-            if self._context_note_pending and tool_name not in (
-                "discover_codegraph_contexts", "switch_context"
-            ):
-                names = [c["repo_name"] for c in self.discovered_child_contexts]
-                note = (
-                    "NOTE: No CodeGraphContext database was found at the current workspace root. "
-                    f"However, the following child directories have indexed databases: {names}. "
-                    "Use the `switch_context` tool to connect to one, or "
-                    "`discover_codegraph_contexts` for a deeper scan."
-                )
-                if isinstance(result, dict):
-                    result["_context_discovery_note"] = note
-                self._context_note_pending = False
+        if self._context_note_pending and tool_name not in (
+            "discover_codegraph_contexts", "switch_context"
+        ):
+            names = [c["repo_name"] for c in self.discovered_child_contexts]
+            note = (
+                "NOTE: No CodeGraphContext database was found at the current workspace root. "
+                f"However, the following child directories have indexed databases: {names}. "
+                "Use the `switch_context` tool to connect to one, or "
+                "`discover_codegraph_contexts` for a deeper scan."
+            )
+            if isinstance(result, dict):
+                result["_context_discovery_note"] = note
+            self._context_note_pending = False
 
-            return result
-        else:
-            return {"error": f"Unknown tool: {tool_name}"}
+        return result
 
     async def run(self):
         """
@@ -908,8 +791,9 @@ class MCPServer:
                 response = {}
                 # Route the request based on the JSON-RPC method.
                 if method == 'initialize':
-                    # Build system prompt with custom prompts if any
-                    system_prompt = build_system_prompt()
+                    system_prompt = await asyncio.to_thread(
+                        build_system_prompt, self.cwd, guide_available="get_graph_guide" in self.tools
+                    )
                     
                     response = {
                         "jsonrpc": "2.0", "id": request_id,
@@ -924,7 +808,6 @@ class MCPServer:
                         }
                     }
                 elif method == 'tools/list':
-                    # Return the list of tools defined in _init_tools.
                     response = {
                         "jsonrpc": "2.0", "id": request_id,
                         "result": {"tools": list(self.tools.values())}

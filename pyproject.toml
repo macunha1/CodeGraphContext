@@ -138,6 +138,7 @@ dev = [
     "black>=23.11.0",
     "pytest-asyncio>=0.21.0",
     "pytest-mock",
+    "mypy>=2.5",
     # Keep the legacy adapter and backend parity tests exercised in CI.
     "kuzu==0.11.3; python_version < '3.14' or (python_version == '3.14' and sys_platform == 'linux')",
     "ruff",
@@ -179,6 +180,16 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = [
+    "src/codegraphcontext/cli/project_config.py",
+    "src/codegraphcontext/prompts.py",
+    "src/codegraphcontext/tool_definitions.py",
+    "src/codegraphcontext/tool_selection.py",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

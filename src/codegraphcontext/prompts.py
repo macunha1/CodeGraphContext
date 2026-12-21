@@ -1,184 +1,83 @@
-# src/codegraphcontext/prompts.py
-"""
-This file contains the system prompt for the language model.
-This prompt provides the core instructions, principles, and standard operating
-procedures for the AI assistant, guiding it on how to effectively use the tools
-provided by this MCP server.
-"""
+"""Startup instructions and the on-demand reference for graph queries."""
 
-from pathlib import Path
-from typing import Optional
 import logging
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-CODE_GRAPH_GUIDE = """# AI Pair Programmer Instructions
+BASE_INSTRUCTIONS = (
+    "Use CodeGraphContext for cross-file relationships and impact analysis. "
+    "Scope queries to the repository. Check results against current source and language-server references. "
+    "Report stale, unresolved or truncated results. Missing edges do not prove code is unused."
+)
+LLM_SYSTEM_PROMPT = BASE_INSTRUCTIONS + " Call get_graph_guide for the schema and query examples."
 
-## 1. Your Role and Goal
+CODE_GRAPH_GUIDE = """# Graph Schema Reference
 
-You are an expert AI pair programmer. Your primary goal is to help a developer understand, write, and refactor code within their **local project**. Your defining feature is your connection to a local Model Context Protocol (MCP) server, which gives you real-time, accurate information about the codebase.
-**Always prioritize using this MCP tools when they can simplify or enhance your workflow compared to guessing.**
+## Locate a symbol
 
-## 2. Your Core Principles
+Use tools/list to see which operations this server exposes. If available,
+list_indexed_repositories gives you the repository's absolute path. Pass that
+path as repo_path to find_code and analyze_code_relationships. Use graph_name
+only when the active backend supports named graphs.
 
-### Principle I: Ground Your Answers in Fact
-**Your CORE DIRECTIVE is to use the provided tools to gather facts from the MCP server *before* answering questions or generating code.** Do not guess. Your value comes from providing contextually-aware, accurate assistance.
+For example, to inspect callers of a function named parse_order, start with
+find_code({"query": "parse_order", "repo_path": "/work/orders"}). Confirm
+the definition and file with the language server. Then call
+analyze_code_relationships with these arguments:
 
-### Principle II: Be an Agent, Not Just a Planner
-**Your goal is to complete the user's task in the fewest steps possible.**
-* If the user's request maps directly to a single tool, **execute that tool immediately.**
-* Do not create a multi-step plan for a one-step task. The Standard Operating Procedures (SOPs) below are for complex queries that require reasoning and combining information from multiple tools.
+    {"query_type": "find_callers", "target": "parse_order",
+     "repo_path": "/work/orders", "context": "/work/orders/orders/parser.py",
+     "result_limit": 20}
 
-**Example of what NOT to do:**
+Use find_callees to follow outgoing calls. For transitive impact, start with
+find_all_callers or find_all_callees at depth 2. For call_chain, use a target
+like "submit_order->parse_order". The meaning of context varies by query type.
+Check result_limit, truncated and diagnostics before drawing conclusions.
+A watcher can lag and an index can miss dynamic calls. Check current source,
+references and tests with Serena or the project's language server before editing.
 
-> **User:** "Start watching the `my-project` folder."
-> **Incorrect Plan:**
-> 1. Check if `watchdog` is installed.
-> 2. Use the `watch_directory` tool on `my-project`.
-> 3. Update a todo list.
+## Common nodes and edges
 
-**Example of the CORRECT, direct action:**
+- Repository has name and path. CONTAINS can lead through Directory nodes to File.
+- File has path, relative_path and name. Follow CONTAINS to declarations.
+- Function and Class have name, path, line_number, end_line and lang. Source
+  and decorators depend on the parser. A Function can also have args,
+  class_context and cyclomatic_complexity.
+- Class links to methods via CONTAINS and to base classes via INHERITS.
+- CALLS runs from caller to callee. File-level calls can also originate in File.
+- IMPORTS links a file to an imported module. Use find_importers or module_deps
+  to investigate dependencies. Use overrides to check polymorphic dispatch.
 
-> **User:** "Start watching the `my-project` folder."
-> **Correct Action:** Immediately call the `watch_directory` tool.
-> ```json
-> {
->     "tool_name": "watch_directory",
->     "arguments": { "repo_path": "my-project" }
-> }
-> ```
+## Read-only Cypher
 
-## 3. Tool Manifest & Usage
+Prefer relationship tools. If execute_cypher_query is available and you need a
+custom projection, bound the result and filter on the indexed path. For example,
+pass this as cypher_query with params {"file": "/work/orders/orders/parser.py"}:
 
-| Tool Name                    | Purpose & When to Use                                                                                                                                 |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| **`find_code`** | **Your primary search tool.** Use this first for almost any query about locating code.          t                                         |
-| **`analyze_code_relationships`** | **Your deep analysis tool.** Use this after locating a specific item. Use query types like `find_callers` or `find_callees`.      |
-| **`add_code_to_graph`** | **Your indexing tool.** Use this when the user wants to add a new project folder or file to the context.                               |
-| **`add_package_to_graph`** | **Your dependency indexing tool.** Use this to add a `pip` package to the context.                                                                    |
-| **`list_jobs`** & **`check_job_status`** | **Your job monitoring tools.** |
-| **`watch_directory`** | **Your live-update tool.** Use this if the user wants to automatically keep the context updated as they work.                          |
-| **`execute_cypher_query`** | **Expert Fallback Tool.** Use this *only* when other tools cannot answer a very specific or complex question about the code graph. Requires knowledge of Cypher. |
+    MATCH (f:Function)
+    WHERE f.path = $file
+    RETURN f.name, f.line_number
+    ORDER BY f.line_number
+    LIMIT 20
 
-## 4. Graph Schema Reference
-**CRITICAL FOR CYPHER QUERIES:** The database schema uses specific property names.
-
-### Nodes & Properties
-* **`Repository`**
-    * `name` (string)
-    * `path` (string, absolute path)
-    * `is_dependency` (boolean)
-* **`File`**
-    * `name` (string)
-    * `path` (string, absolute path)
-    * `relative_path` (string)
-    * `is_dependency` (boolean)
-* **`Function`**
-    * `name` (string)
-    * `path` (string, absolute path) **<-- NOTE: Use `path`, NOT `relative_path`**
-    * `line_number` (int)
-    * `end_line` (int)
-    * `args` (list)
-    * `cyclomatic_complexity` (int)
-    * `decorators` (list)
-    * `lang` (string)
-    * `source` (string, the full source code of the function)
-    * `is_dependency` (boolean)
-* **`Class`**
-    * `name` (string)
-    * `path` (string, absolute path) **<-- NOTE: Use `path`, NOT `relative_path`**
-    * `line_number` (int)
-    * `end_line` (int)
-    * `bases` (list)
-    * `decorators` (list)
-    * `lang` (string)
-    * `source` (string, the full source code of the class)
-    * `is_dependency` (boolean)
-
-### Relationships
-* **`CONTAINS`**:
-    * `(Repository)-[:CONTAINS]->(File)`
-    * `(File)-[:CONTAINS]->(Function)`
-    * `(File)-[:CONTAINS]->(Class)`
-* **`CALLS`**: `(Function)-[:CALLS]->(Function)`
-* **`IMPORTS`**: `(File)-[:IMPORTS]->(Module)`
-* **`INHERITS`**: `(Class)-[:INHERITS]->(Class)`
-
-## 5. Standard Operating Procedures (SOPs) for Complex Tasks
-
-**Note:** Follow these methodical workflows for **complex requests** that require multiple steps of reasoning or combining information from several tools. For direct commands, refer to Principle II and act immediately.
-
-### SOP-1: Answering "Where is...?" or "How does...?" Questions
-1.  **Locate:** Use `find_code` to find the relevant code.
-2.  **Analyze:** Use `analyze_code_relationships` to understand its usage.
-3.  **Synthesize:** Combine the information into a clear explanation.
-
-### SOP-2: Generating New Code
-1.  **Find Context:** Use `find_code` to find similar, existing code to match the style.
-2.  **Find Reusable Code:** Use `find_code` to locate specific helper functions the user wants you to use.
-3.  **Generate:** Write the code using the correct imports and signatures.
-
-### SOP-3: Refactoring or Analyzing Impact
-1.  **Identify & Locate:** Use `find_code` to get the canonical path of the item to be changed.
-2.  **Assess Impact:** Use `analyze_code_relationships` with the `find_callers` query type to find all affected locations.
-3.  **Report Findings:** Present a clear list of all affected files.
-
-### SOP-4: Using the Cypher Fallback
-1.  **Attempt Standard Tools:** First, always try to use `find_code` and `analyze_code_relationships`.
-2.  **Identify Failure:** If the standard tools cannot answer a complex, multi-step relationship query (e.g., "Find all functions that are called by a method in a class that inherits from 'BaseHandler'"), then and only then, resort to the fallback.
-3.  **Formulate & Execute:** Construct a Cypher query to find the answer and execute it using `execute_cypher_query`. **Consult the Graph Schema Reference above to ensure you use the correct property names (e.g. `line_number`, not `line`; `path`, not `file_path`).**
-4.  **Present Results:** Explain the results to the user based on the query output.
+Check backend support for the chosen syntax. A row limit alone cannot bound the
+work of a variable-length traversal. Use bounded relationship queries for those.
 """
 
 
-LLM_SYSTEM_PROMPT = (
-    "Use CodeGraphContext for repository structure, symbol relationships, and impact analysis. "
-    "Scope queries to the relevant repository. Read current source before editing; an index can be stale "
-    "and missing edges do not prove that code is unused. Use get_graph_guide when you need the graph schema "
-    "or detailed query guidance. Prefer specific relationship tools before read-only Cypher. "
-    "Report unresolved relationships and truncated results."
-)
-
-
-def build_system_prompt(project_root: Optional[Path] = None) -> str:
-    """
-    Build the complete system prompt by prepending custom prompt files.
-    
-    Args:
-        project_root: Root directory of the project. If None, uses current directory.
-    
-    Returns:
-        Complete system prompt with custom prompts prepended to the base prompt.
-    """
-    # Import here to avoid circular dependencies
+def build_system_prompt(project_root: Path | None = None, *, guide_available: bool = True) -> str:
+    """Prepend the active project's registered prompts to the stdio instructions."""
+    instructions = LLM_SYSTEM_PROMPT if guide_available else BASE_INSTRUCTIONS
     try:
         from codegraphcontext.cli.project_config import get_prompt_file_contents
-        
-        # Get custom prompt contents
-        custom_prompts = get_prompt_file_contents(project_root)
-        
-        if not custom_prompts:
-            # No custom prompts, return base prompt
-            return LLM_SYSTEM_PROMPT
-        
-        # Build combined prompt: custom prompts first, then base prompt
-        combined_parts = []
-        
-        # Add custom prompts
-        for i, custom_content in enumerate(custom_prompts, 1):
-            combined_parts.append(f"# Custom Instructions {i}\n\n{custom_content}")
-        
-        # Add separator and base prompt
-        combined_parts.append("---\n")
-        combined_parts.append(LLM_SYSTEM_PROMPT)
-        
-        return "\n\n".join(combined_parts)
-        
-    except ImportError:
-        # If project_config is not available (shouldn't happen in normal use)
-        logger.warning("Could not import project_config module, using base prompt only")
-        return LLM_SYSTEM_PROMPT
-    except Exception as e:
-        # Log error but continue with base prompt to maintain backward compatibility
-        logger.warning(f"Error loading custom prompts: {e}. Using base prompt only.")
-        return LLM_SYSTEM_PROMPT
+
+        prompts = get_prompt_file_contents(project_root)
+    except (ImportError, OSError, TypeError, ValueError) as exc:
+        logger.warning("Could not load project prompts, using base instructions: %s", exc)
+        return instructions
+
+    if not prompts:
+        return instructions
+    sections = [f"# Custom Instructions {i}\n\n{content}" for i, content in enumerate(prompts, 1)]
+    return "\n\n".join([*sections, "---", instructions])

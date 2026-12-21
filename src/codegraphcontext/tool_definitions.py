@@ -1,4 +1,13 @@
-# src/codegraphcontext/tool_definitions.py
+"""MCP catalog shared by server transports, the CLI and the documentation build."""
+
+from typing import TypedDict
+
+
+class ToolDefinition(TypedDict):
+    name: str
+    description: str
+    inputSchema: dict[str, object]
+
 
 # Common optional property for multi-graph support
 _GRAPH_NAME_PROP = {
@@ -6,7 +15,7 @@ _GRAPH_NAME_PROP = {
     "description": "Optional: Name of the FalkorDB graph to query. Each indexed repository can have its own graph. Use 'list_graphs' to see available graphs. Defaults to the server's configured graph name."
 }
 
-TOOLS = {
+TOOLS: dict[str, ToolDefinition] = {
     "get_graph_guide": {
         "name": "get_graph_guide",
         "description": "Read the graph schema and query workflows when needed for relationship analysis or Cypher.",

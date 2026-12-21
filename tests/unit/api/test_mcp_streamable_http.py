@@ -82,6 +82,42 @@ async def test_tools_list_returns_real_tools(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_http_discovery_and_calls_share_project_tool_selection(tmp_path, monkeypatch):
+    from codegraphcontext.server import MCPServer
+
+    monkeypatch.setenv("CGC_ENABLED_TOOLS", "get_graph_guide,find_code")
+    (tmp_path / "mcp.json").write_text(
+        '{"mcpServers":{"CodeGraphContext":{"tools":{"disabledTools":["find_code"]}}}}', encoding="utf-8"
+    )
+    with (
+        patch("codegraphcontext.server.get_database_manager"),
+        patch("codegraphcontext.server.GraphBuilder"),
+        patch("codegraphcontext.server.CodeFinder"),
+        patch("codegraphcontext.server.JobManager"),
+        patch("codegraphcontext.server.CodeWatcher"),
+    ):
+        server = MCPServer(cwd=tmp_path)
+
+    with patch("codegraphcontext.api.mcp_sse.get_server", return_value=server):
+        async with _running_client(monkeypatch=monkeypatch) as client:
+            response = await client.post(
+                "/api/v1/mcp",
+                json=_modern_request("tools/list"),
+                headers={**_MODERN_HEADERS, "Mcp-Method": "tools/list"},
+            )
+            assert [tool["name"] for tool in response.json()["result"]["tools"]] == ["get_graph_guide"]
+            for name, error in (("find_code", True), ("delete_repository", True), ("get_graph_guide", False)):
+                response = await client.post(
+                    "/api/v1/mcp",
+                    json=_modern_request("tools/call", {"name": name, "arguments": {}}),
+                    headers={**_MODERN_HEADERS, "Mcp-Method": "tools/call", "Mcp-Name": name},
+                )
+                result = response.json()["result"]
+                assert result["isError"] is error
+                assert ("disabled" if error else "Graph Schema Reference") in result["content"][0]["text"]
+
+
+@pytest.mark.asyncio
 async def test_tools_call_returns_result(monkeypatch):
     with patch("codegraphcontext.api.mcp_sse.get_server", return_value=_FakeMCPServer()):
         async with _running_client(monkeypatch=monkeypatch) as client:

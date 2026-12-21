@@ -29,6 +29,11 @@ jobs:
       - name: Install ruff
         run: python -m pip install --upgrade pip ruff
 
+      - name: Check the MCP catalog and instructions
+        run: |
+          ruff check src/codegraphcontext/{prompts,server,tool_definitions,tool_selection}.py
+          ruff format --check src/codegraphcontext/{prompts,tool_selection}.py
+
       - name: Ruff check (M4 core + embeddings)
         run: |
           ruff check \

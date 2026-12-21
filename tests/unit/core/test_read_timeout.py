@@ -280,11 +280,12 @@ def test_current_tool_picks_the_ceiling(config):
 def test_server_sets_current_tool_for_the_handler_thread(config):
     """handle_tool_call runs the handler via asyncio.to_thread, which copies the context."""
     from codegraphcontext.server import MCPServer
+    from codegraphcontext.tool_definitions import TOOLS
 
     config(None)
     seen = []
     server = MCPServer.__new__(MCPServer)
-    server.disabled_tools = set()
+    server.tools = TOOLS
     server._context_note_pending = False
     server.find_code_tool = lambda **args: seen.append(RT.current_tool.get()) or {"ok": True}
     assert asyncio.run(server.handle_tool_call("find_code", {"query": "x"})) == {"ok": True}

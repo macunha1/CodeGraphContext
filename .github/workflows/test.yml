@@ -45,6 +45,10 @@ jobs:
           pip install build
           pip install .[dev,parsing]
 
+      - name: Check MCP types
+        if: matrix.python-version == '3.12'
+        run: python -m mypy
+
       - name: Build package
         run: python -m build
 

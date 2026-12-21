@@ -28,7 +28,6 @@ during every documentation build. It includes every registered tool, required
 argument, type, default, enum and nested schema for the source package version.
 
 - [MCP workflows and result interpretation](docs/reference/mcp.md)
-- [Online generated input schemas](https://codegraphcontext.github.io/reference/mcp-catalog/)
 - [Runtime source registry](../src/codegraphcontext/tool_definitions.py)
 
 For the installed server, call MCP `tools/list`. Disabled tools and older

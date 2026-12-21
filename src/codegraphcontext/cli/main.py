@@ -23,6 +23,7 @@ from pathlib import Path
 from importlib.metadata import version as pkg_version, PackageNotFoundError
 
 from codegraphcontext.server import MCPServer
+from codegraphcontext.tool_selection import ToolConfigurationError, select_tools
 from .setup_wizard import run_neo4j_setup_wizard, configure_mcp_client
 from . import config_manager
 from . import project_config
@@ -143,7 +144,7 @@ def mcp_start():
     This is used by IDE integrations (VS Code, Cursor, Zed, etc.).
     """
     console.print("[bold green]Starting CodeGraphContext Server...[/bold green]")
-    _load_credentials()
+    _load_credentials(select_database=False)
 
     server = None
     loop = asyncio.new_event_loop()
@@ -161,6 +162,9 @@ def mcp_start():
             "or configure a separate database path for this MCP instance."
         )
         raise typer.Exit(code=1) from e
+    except ToolConfigurationError as exc:
+        console.print(f"Tool configuration error: {exc}", style="bold red", markup=False)
+        raise typer.Exit(code=1) from exc
     except ValueError as e:
         # This typically happens if credentials are still not found after all checks.
         console.print(f"[bold red]Configuration Error:[/bold red] {e}")
@@ -176,35 +180,23 @@ def mcp_start():
         loop.close()
 
 @mcp_app.command("tools")
-def mcp_tools():
-    """
-    List all available MCP tools.
-    
-    Shows all tools that can be called by AI assistants through the MCP interface.
-    """
-    _load_credentials()
-    console.print("[bold green]Available MCP Tools:[/bold green]")
+def mcp_tools() -> None:
+    """List the tools exposed to MCP clients without opening the graph."""
+    _load_credentials(select_database=False)
     try:
-        # Instantiate the server to access the tool definitions.
-        server = MCPServer()
-        tools = server.tools.values()
+        tools = select_tools(Path.cwd(), os.getenv("CGC_ENABLED_TOOLS"))
+    except ToolConfigurationError as exc:
+        console.print(f"Tool configuration error: {exc}", style="bold red", markup=False)
+        raise typer.Exit(code=1) from exc
 
-        table = Table(show_header=True, header_style="bold magenta")
-        table.add_column("Tool Name", style="dim", width=30)
-        table.add_column("Description")
+    console.print("[bold green]Available MCP Tools:[/bold green]")
+    table = Table(show_header=True, header_style="bold magenta")
+    table.add_column("Tool Name", style="dim", width=30)
+    table.add_column("Description")
+    for name in sorted(tools):
+        table.add_row(name, tools[name]["description"])
+    console.print(table)
 
-        for tool in sorted(tools, key=lambda t: t['name']):
-            table.add_row(tool['name'], tool['description'])
-
-        console.print(table)
-
-    except ValueError as e:
-        console.print(f"[bold red]Error loading tools:[/bold red] {e}")
-        console.print("Please ensure your database is configured correctly.")
-        raise typer.Exit(code=1) from e
-    except Exception as e:
-        console.print(f"[bold red]An unexpected error occurred:[/bold red] {e}")
-        raise typer.Exit(code=1) from e
 
 # Abbreviation for mcp setup
 @app.command("m", rich_help_panel="Shortcuts")
@@ -313,7 +305,7 @@ def context_default(
 # CREDENTIALS LOADING PRECEDENCE
 # ============================================================================
 
-def _load_credentials(cli_context_flag: Optional[str] = None):
+def _load_credentials(cli_context_flag: Optional[str] = None, *, select_database: bool = True):
     """
     Loads configuration and credentials from various sources into environment variables.
     Uses per-variable precedence - each variable is loaded from the highest priority source.
@@ -425,6 +417,11 @@ def _load_credentials(cli_context_flag: Optional[str] = None):
                 value = normalize_config_path(str(value), absolute=True)
             os.environ[key] = str(value)
     
+    # MCP resolves its own context. A second database probe here can take the
+    # embedded lock before tool selection, even for a catalog-only request.
+    if not select_database:
+        return
+
     # Report what was loaded
     if config_source_names:
         if len(config_source_names) == 1:

@@ -69,18 +69,10 @@ def test_every_tool_definition_has_a_matching_wrapper():
 
 def test_every_wrapper_has_a_tool_definition():
     """Every public *_tool wrapper should correspond to a declared MCP tool."""
-    excluded = {
-        "_init_tools",
-        "_load_disabled_tools",
-        "_normalize_tool_name",
-        "_get_version",
-        "handle_tool_call",
-    }
-
     wrapper_methods = {
         name[:-5]
         for name, member in inspect.getmembers(MCPServer, inspect.isfunction)
-        if name.endswith("_tool") and name not in excluded
+        if name.endswith("_tool")
     }
 
     missing = wrapper_methods - set(TOOLS.keys())

@@ -13,7 +13,7 @@ from codegraphcontext.tool_definitions import TOOLS
 
 def server():
     value = MCPServer.__new__(MCPServer)
-    value.disabled_tools = set()
+    value.tools = TOOLS
     value._context_note_pending = False
     value.find_code_tool = MagicMock(return_value={"success": True, "results": []})
     return value

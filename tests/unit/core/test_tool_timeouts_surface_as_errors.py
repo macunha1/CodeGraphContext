@@ -115,7 +115,7 @@ def server(monkeypatch, tmp_path):
     srv.db_manager = mgr
     srv.code_finder = CodeFinder(mgr)
     srv.cwd = tmp_path
-    srv.disabled_tools = set()
+    srv.tools = TOOLS
     srv._context_note_pending = False
     return srv
 

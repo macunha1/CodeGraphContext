@@ -12,7 +12,32 @@ is rebuilt from the complete source registry on every documentation build and
 shows the source package version, all tools, every input property, required
 arguments, defaults, enums and nested constraints. It replaces manually
 maintained tool counts and old version labels. The connected server remains
-authoritative for its installed version and `disabledTools` configuration.
+authoritative for its installed version and tool configuration.
+
+### Choose tools for an agent
+
+Use `cgc mcp tools` in the project directory to preview the catalog without
+opening a database. For example, a client using Serena for definitions and
+edits can request graph lookup and impact analysis with
+
+```sh
+export CGC_ENABLED_TOOLS=find_code,analyze_code_relationships,get_graph_guide
+cgc mcp tools
+cgc mcp start
+```
+
+An empty or unset `CGC_ENABLED_TOOLS` exposes the full catalog before the
+project's exclusions. The server subtracts the names in
+`mcpServers.CodeGraphContext.tools.disabledTools` in the project's `mcp.json`.
+This applies to discovery and explicit calls through stdio, Streamable HTTP
+and legacy SSE. Restart the server after changing the selection. Unknown
+allow-list names or unreadable or malformed settings stop catalog initialization.
+
+The stdio handshake includes registered project prompts once in
+`instructions`. The HTTP transports use general guidance and keep local
+prompt files private. Call `get_graph_guide` with `{}` for the schema,
+query examples and traversal limits. Check the current source when a
+language server and the index disagree.
 
 See [MCP setup](../getting-started/mcp-setup.md) for client configuration and
 [operating notes](mcp-operating-notes.md) for backend, memory, offline and

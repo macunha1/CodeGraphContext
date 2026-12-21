@@ -9,6 +9,7 @@ from mcp.server.sse import SseServerTransport
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from codegraphcontext.api.router import get_server
+from codegraphcontext.prompts import BASE_INSTRUCTIONS
 from codegraphcontext.server import _strip_workspace_prefix, _apply_response_token_limit
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ async def handle_call_tool(ctx, params) -> CallToolResult:
 mcp_server = Server(
     "CodeGraphContext",
     version="0.1.0",
+    instructions=BASE_INSTRUCTIONS,
     on_list_tools=handle_list_tools,
     on_call_tool=handle_call_tool,
 )
