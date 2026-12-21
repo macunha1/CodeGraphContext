@@ -2,9 +2,8 @@ hooks:
   - hooks/mcp_catalog.py
 
 site_name: CodeGraphContext
-site_url: https://codegraphcontext.github.io/
-repo_url: https://github.com/CodeGraphContext/CodeGraphContext
-repo_name: CodeGraphContext/CodeGraphContext
+repo_url: https://github.com/macunha1/CodeGraphContext
+repo_name: macunha1/CodeGraphContext
 theme:
   name: material
   custom_dir: custom_theme

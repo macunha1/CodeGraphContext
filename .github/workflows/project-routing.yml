@@ -8,6 +8,7 @@ on:
 
 jobs:
   route:
+    if: github.repository == 'CodeGraphContext/CodeGraphContext'
     runs-on: ubuntu-latest
     permissions:
       issues: write

@@ -1,7 +1,7 @@
 [project]
 name = "codegraphcontext"
-version = "0.6.15"
-description = "An MCP server that indexes local code into a graph database to provide context to AI assistants."
+version = "0.6.15+macunha1.1"
+description = "CodeGraphContext fork for repository indexing and code intelligence alongside Serena."
 authors = [{ name = "Shashank Shekhar Singh", email = "shashankshekharsingh1205@gmail.com" }]
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -156,8 +156,9 @@ datasources = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/CodeGraphContext/CodeGraphContext"
-"Bug Tracker" = "https://github.com/CodeGraphContext/CodeGraphContext/issues"
+"Homepage" = "https://github.com/macunha1/CodeGraphContext"
+"Upstream" = "https://github.com/CodeGraphContext/CodeGraphContext"
+"Repository" = "https://github.com/macunha1/CodeGraphContext.git"
 
 [project.scripts]
 cgc = "codegraphcontext.cli.main:app"

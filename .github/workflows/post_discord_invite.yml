@@ -12,13 +12,11 @@ on:
 
 jobs:
   post_discord_invite:
-    # Always run the job so the check stays green; skip posting only for fork PRs
-    # inside the script (exit 0) instead of skipping the whole job (which made
-    # GitHub report "No jobs were run" -> failure on fork-PR runs).
+    if: github.repository == 'CodeGraphContext/CodeGraphContext'
     runs-on: ubuntu-latest
     steps:
       - name: Post Discord Invite Comment
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |

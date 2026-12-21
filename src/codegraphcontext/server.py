@@ -10,6 +10,7 @@ from dataclasses import asdict
 
 from typing import Any, Dict, Optional, List
 
+from . import get_version
 from .utils.gcf_encoder import encode_response
 
 from .prompts import CODE_GRAPH_GUIDE, build_system_prompt
@@ -250,13 +251,6 @@ class MCPServer:
         self.graph_builder = GraphBuilder(self.db_manager, self.job_manager, loop)
         self.code_finder = CodeFinder(self.db_manager)
         self.code_watcher = CodeWatcher(self.graph_builder, self.job_manager)
-
-    def _get_version(self) -> str:
-        try:
-            from importlib.metadata import version
-            return version("codegraphcontext")
-        except Exception:
-            return "0.0.0-dev"
 
     def get_database_status(self) -> dict:
         """Returns the current connection status of the Neo4j database."""
@@ -801,7 +795,7 @@ class MCPServer:
                             "protocolVersion": "2025-03-26",
                             "serverInfo": {
                                 "name": "CodeGraphContext",
-                                "version": self._get_version(),
+                                "version": get_version(),
                             },
                             "capabilities": {"tools": {"listTools": True}},
                             "instructions": system_prompt,

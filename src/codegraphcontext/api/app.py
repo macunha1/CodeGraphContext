@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
+from codegraphcontext import get_version
 from .router import router, cli_router, close_server
 from . import router as router_module
 from ..gateway_discovery import GatewayOwner
@@ -144,7 +145,7 @@ def create_app(gateway_endpoint=None) -> FastAPI:
     app = FastAPI(
         title="CodeGraphContext Gateway",
         description="HTTP API gateway for CodeGraphContext MCP server. Enables integration with ChatGPT Actions, Claude, and web frontends.",
-        version="0.1.0",
+        version=get_version(),
         lifespan=lifespan,
     )
 

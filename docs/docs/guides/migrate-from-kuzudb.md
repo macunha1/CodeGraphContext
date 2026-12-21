@@ -43,12 +43,12 @@ another empty target.
 ### Use an Older Interpreter for the Archived Driver
 
 If the Kuzu driver cannot run in your main environment, install the same CGC
-version with its `kuzu` extra in a separate compatible environment (e.g. Python
+revision from the fork checkout with its `kuzu` extra in a separate compatible environment (e.g. Python
 3.13). Kuzu 0.11.3 has no Python 3.14 wheels for macOS or Windows.
 
 ```bash
 python3.13 -m venv /opt/cgc-kuzu
-/opt/cgc-kuzu/bin/python -m pip install 'codegraphcontext[kuzu]==<CGC_VERSION>'
+/opt/cgc-kuzu/bin/python -m pip install '.[kuzu]'
 cgc bundle migrate ./kuzu-to-ladybug.cgc \
   --from kuzudb --source-path /data/cgc/kuzudb \
   --source-python /opt/cgc-kuzu/bin/python \

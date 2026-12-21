@@ -6,6 +6,7 @@ on:
 
 jobs:
   deploy-root-docs:
+    if: github.repository == 'CodeGraphContext/CodeGraphContext'
     runs-on: ubuntu-latest
 
     steps:

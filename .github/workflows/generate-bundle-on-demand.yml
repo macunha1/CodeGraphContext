@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   generate-bundle:
+    if: github.repository == 'CodeGraphContext/CodeGraphContext'
     runs-on: ubuntu-latest
     
     steps:

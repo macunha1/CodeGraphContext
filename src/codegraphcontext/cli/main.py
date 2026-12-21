@@ -20,8 +20,8 @@ import logging
 import json
 import os
 from pathlib import Path
-from importlib.metadata import version as pkg_version, PackageNotFoundError
 
+from codegraphcontext import get_version
 from codegraphcontext.server import MCPServer
 from codegraphcontext.tool_selection import ToolConfigurationError, select_tools
 from .setup_wizard import run_neo4j_setup_wizard, configure_mcp_client
@@ -101,17 +101,6 @@ find_result_console = Console()
 # Configure basic logging for the application. Default to WARNING so CLI
 # output stays clean; the root --debug flag switches this to DEBUG.
 logging.basicConfig(level=logging.WARNING, format='%(asctime)s - %(levelname)s - %(name)s - %(message)s')
-
-
-def get_version() -> str:
-    """
-    Try to read version from the installed package metadata.
-    Fallback to a dev version if not installed.
-    """
-    try:
-        return pkg_version("codegraphcontext")  # must match [project].name in pyproject.toml
-    except PackageNotFoundError:
-        return "0.0.0 (dev)"
 
 
 # Create MCP command group

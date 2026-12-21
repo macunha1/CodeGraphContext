@@ -38,7 +38,7 @@ For execution through uv, the server entry can instead use:
   "mcpServers": {
     "CodeGraphContext": {
       "command": "uvx",
-      "args": ["codegraphcontext", "mcp", "start"]
+      "args": ["--from", "/absolute/path/to/CodeGraphContext", "cgc", "mcp", "start"]
     }
   }
 }

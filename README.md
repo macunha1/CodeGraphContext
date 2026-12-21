@@ -1,75 +1,16 @@
-# 🏗️ CodeGraphContext (CGC)
+# CodeGraphContext for agent code intelligence
 
-**Turn code repositories into a queryable graph for AI agents.**
+This fork of [CodeGraphContext](https://github.com/CodeGraphContext/CodeGraphContext)
+pairs repository-wide graph queries with Serena's language-server tools.
+Use the graph to trace callers, dependencies and impact across files. Check
+definitions, references and edits against the current source with Serena.
 
-🌐 **Languages:**
-- 🇬🇧 [English](README.md)
-- 🇨🇳 [中文](docs/translations/README.zh-CN.md)
-- 🇰🇷 [한국어](docs/translations/README.kor.md)
-- 🇺🇦 [Українська](docs/translations/README.uk.md)
-- 🇷🇺 [Русский](docs/translations/README.ru-RU.md)
-- 🇯🇵 [日本語](docs/translations/README.ja.md)
-- 🇮🇳 [தமிழ்](docs/translations/README.ta.md)
-- 🇮🇳 [हिन्दी](docs/translations/README.hi.md)
-- 🇪🇸 [Español (parcial)](./docs/translations/README.es.md)
+The fork maintains its own `main`. Install from this repository to get the
+compact MCP instructions, selectable tool catalog and backend migration
+policy. PyPI packages, public container images and hosted documentation
+belong to the upstream project.
 
-🌍 **Help translate CodeGraphContext to your language by raising an issue & PR on [GitHub Issues](https://github.com/CodeGraphContext/CodeGraphContext/issues)!**
-
-<p align="center">
-  <br>
-  <b>Bridge the gap between deep code graphs and AI context.</b>
-  <br><br>
-  <a href="https://pypi.org/project/codegraphcontext/">
-    <img src="https://img.shields.io/pypi/v/codegraphcontext?style=flat-square&logo=pypi" alt="PyPI Version">
-  </a>
-  <a href="https://pypi.org/project/codegraphcontext/">
-    <img src="https://img.shields.io/pypi/dm/codegraphcontext?style=flat-square" alt="PyPI Downloads">
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/CodeGraphContext/CodeGraphContext?style=flat-square" alt="License">
-  </a>
-  <img src="https://img.shields.io/badge/MCP-Compatible-green?style=flat-square" alt="MCP Compatible">
-  <a href="https://discord.com/invite/dR4QY32uYQ">
-    <img src="https://img.shields.io/discord/1421769154507309150?label=Discord&logo=discord&logoColor=white&style=flat-square">
-  </a>
-  <br><br>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext">
-    <img src="https://img.shields.io/github/stars/CodeGraphContext/CodeGraphContext?style=flat-square&logo=github" alt="Stars">
-  </a>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/network/members">
-    <img src="https://img.shields.io/github/forks/CodeGraphContext/CodeGraphContext?style=flat-square&logo=github" alt="Forks">
-  </a>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/issues">
-    <img src="https://img.shields.io/github/issues-raw/CodeGraphContext/CodeGraphContext?style=flat-square&logo=github" alt="Issues">
-  </a>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/pulls">
-    <img src="https://img.shields.io/github/issues-pr/CodeGraphContext/CodeGraphContext?style=flat-square&logo=github" alt="PRs">
-  </a>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/graphs/contributors">
-    <img src="https://img.shields.io/github/contributors/CodeGraphContext/CodeGraphContext?style=flat-square&logo=github" alt="Contributors">
-  </a>
-<br><br>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/actions/workflows/test.yml">
-    <img src="https://github.com/CodeGraphContext/CodeGraphContext/actions/workflows/test.yml/badge.svg" alt="Tests">
-  </a>
-  <a href="https://github.com/CodeGraphContext/CodeGraphContext/actions/workflows/e2e-tests.yml">
-    <img src="https://github.com/CodeGraphContext/CodeGraphContext/actions/workflows/e2e-tests.yml/badge.svg" alt="E2E Tests">
-  </a>
-  <a href="https://cgc.codes/">
-    <img src="https://img.shields.io/badge/website-up-brightgreen?style=flat-square" alt="Website">
-  </a>
-  <a href="https://codegraphcontext.github.io/">
-    <img src="https://img.shields.io/badge/docs-GitHub%20Pages-blue?style=flat-square" alt="Docs">
-  </a>
-  <a href="https://youtu.be/KYYSdxhg1xU">
-    <img src="https://img.shields.io/badge/YouTube-Watch%20Demo-red?style=flat-square&logo=youtube" alt="YouTube Demo">
-  </a>
-</p>
-
-
-CodeGraphContext indexes source code into a property graph of files, symbols, calls, imports, and inheritance. Query it from the **CLI**, connect an AI assistant through **MCP**, or use the **HTTP gateway** and interactive graph viewer.
-
-[Website & playground](https://cgc.codes/) · [Documentation](https://codegraphcontext.github.io/) · [CLI reference](docs/docs/reference/cli.md) · [MCP tool schemas](https://codegraphcontext.github.io/reference/mcp-catalog/) · [Troubleshooting](docs/docs/reference/troubleshooting.md)
+[CLI reference](docs/docs/reference/cli.md) · [MCP tools](docs/MCP_TOOLS.md) · [Backend selection](docs/docs/concepts/backends.md) · [Kuzu migration](docs/docs/guides/migrate-from-kuzudb.md)
 
 ## Quick navigation
 
@@ -86,13 +27,12 @@ CodeGraphContext indexes source code into a property graph of files, symbols, ca
 
 ## Quick start
 
-Relate support and the default database policy below require **CodeGraphContext
-0.6.14 or later**. PyPI 0.6.13 does not include Relate; upgrade older installations.
-
-Use **Python 3.10+**. Install in an active virtual environment:
+Use Python 3.10 or later in a virtual environment. From the fork checkout,
+install the package and confirm that `cgc version` includes `+macunha1`.
+For a reproducible installation, check out the desired commit first.
 
 ```bash
-pip install --upgrade 'codegraphcontext>=0.6.14'
+python -m pip install .
 cgc version
 cgc doctor
 
@@ -104,7 +44,10 @@ cgc find name main
 cgc analyze callers main
 ```
 
-Replace `main` with a symbol in your project. `codegraphcontext` and `cgc` are equivalent entry points. For an isolated CLI installation use `pipx install codegraphcontext`; the installed MCP server still launches with `cgc mcp start`. For one-off execution use `uvx codegraphcontext --help`. See the [installation guide](docs/docs/getting-started/installation.md).
+Replace `main` with a symbol in your project. The commands `codegraphcontext`
+and `cgc` are equivalent. For an isolated CLI, run `pipx install .` from this
+checkout. Configure the MCP client to run the installed `cgc mcp start`.
+See the [installation guide](docs/docs/getting-started/installation.md).
 
 A standard install includes and selects **Relate** on Windows and on Python 3.10/3.11. Linux/macOS with Python 3.12+ default to usable **FalkorDB Lite**, with LadybugDB or configured servers as fallbacks. Saved backend selections and existing contexts keep their engine. Run `cgc doctor` to check your environment; see the [default matrix](#database-options) and [selection rules](docs/docs/concepts/backends.md#selection-and-fallback-order).
 
@@ -112,7 +55,18 @@ If your shell cannot find `cgc`, check the active environment and its scripts di
 
 ## Connect an AI assistant
 
-Run the interactive client setup:
+To use a smaller catalog alongside Serena, set `CGC_ENABLED_TOOLS` in the
+client's server environment. Preview the selection in the workspace with
+
+```sh
+CGC_ENABLED_TOOLS=find_code,analyze_code_relationships,get_graph_guide cgc mcp tools
+```
+
+Omit the variable for the full catalog. Project exclusions in `mcp.json`
+apply to both listing and calls. See the [MCP guide](docs/MCP_TOOLS.md)
+for configuration and the on-demand graph schema.
+
+Run the interactive client setup with
 
 ```bash
 cgc mcp setup
@@ -146,7 +100,7 @@ Try these requests in the connected assistant:
 - “Trace the call chain from `main` to `save_record`.”
 - “Watch this repository for changes.”
 
-An indexing job ID acknowledges work; poll `check_job_status` before querying the completed graph. Watchers and jobs belong to their running server. See [MCP workflows](docs/docs/reference/mcp.md) and the [generated input schemas](https://codegraphcontext.github.io/reference/mcp-catalog/).
+An indexing job ID acknowledges work; poll `check_job_status` before querying the completed graph. Watchers and jobs belong to their running server. See [MCP workflows](docs/docs/reference/mcp.md) and the [source registry](src/codegraphcontext/tool_definitions.py).
 
 ## Features and workflows
 
@@ -226,7 +180,7 @@ Fresh installations and new global, named, or per-repository contexts use these 
 | Linux | **Relate** | **FalkorDB Lite** |
 | macOS | **Relate** | **FalkorDB Lite** |
 
-Relate is included in the standard install wherever it is the default. On Linux/macOS with Python 3.12+, install `pip install 'codegraphcontext[relate]'` to opt in. Existing contexts and explicit saved choices, including KuzuDB, are preserved; changing the default does not migrate an existing graph.
+Relate is included in the standard install wherever it is the default. On Linux/macOS with Python 3.12+, run `python -m pip install '.[relate]'` in the fork checkout to opt in. Existing contexts and explicit saved choices, including KuzuDB, are preserved; changing the default does not migrate an existing graph.
 
 | Backend | Identifier | Deployment and availability |
 | --- | --- | --- |
@@ -303,7 +257,7 @@ The [web playground](https://cgc.codes/explore) can inspect uploaded code or bun
 ### Optional GCF output
 
 ```bash
-pip install "codegraphcontext[gcf]"
+python -m pip install ".[gcf]"
 CGC_OUTPUT_FORMAT=gcf cgc mcp start
 ```
 
@@ -311,18 +265,20 @@ This enables GCF serialization for stdio tool responses. JSON remains the defaul
 
 ## Docker
 
-Persist both the source mount and graph configuration across invocations:
+Build the fork image from this checkout. Run the indexing and listing commands from the project to analyze.
 
 ```bash
+docker build -t cgc-fork .
+cd /path/to/your/project
 docker run --rm \
   -v "$(pwd):/workspace" \
   -v cgc-data:/home/cgc/.codegraphcontext \
-  codegraphcontext/codegraphcontext:latest cgc index .
+  cgc-fork cgc index .
 
 docker run --rm \
   -v "$(pwd):/workspace" \
   -v cgc-data:/home/cgc/.codegraphcontext \
-  codegraphcontext/codegraphcontext:latest cgc list
+  cgc-fork cgc list
 ```
 
 The Compose service is named `codegraphcontext`. See the [Docker guide](docs/DOCKER.md) for Compose profiles, server connection settings, MCP transport, and image tags.
@@ -330,21 +286,25 @@ The Compose service is named `codegraphcontext`. See the [Docker guide](docs/DOC
 ## Development and contributing
 
 ```bash
-git clone https://github.com/CodeGraphContext/CodeGraphContext.git
+git clone https://github.com/macunha1/CodeGraphContext.git
 cd CodeGraphContext
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
+python -m mypy
+python -m pytest tests/unit/test_mcp_tool_selection.py tests/integration/mcp
 cgc --help
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. See [contributing](.github/CONTRIBUTING.md), the [code tour](docs/docs/guides/onboarding-codebase.md), [testing](docs/TESTING.md), and [updating the documentation](docs/UPDATING_DOCS.md).
 
-Translations are community maintained and may trail the current English README. The documentation header shows its source version; use `cgc version` for your installed package and [PyPI](https://pypi.org/project/codegraphcontext/) for the published release.
+For a wheel with the web viewer, run `bash scripts/sync_viz_dist.sh` before
+building the sdist and wheel. The source archive alone supports CLI and MCP
+workflows. The frontend build requires Node.js and npm.
 
-## Maintainer and community
+## Upstream project and license
 
-Created and maintained by **Shashank Shekhar Singh**.
+The original CodeGraphContext project was created by **Shashank Shekhar Singh**.
 
 - [GitHub](https://github.com/Shashankss1205) · [LinkedIn](https://www.linkedin.com/in/shashank-shekhar-singh-a67282228/) · [Email](mailto:shashankshekharsingh1205@gmail.com)
 - [Discord](https://discord.com/invite/dR4QY32uYQ) · [Issues](https://github.com/CodeGraphContext/CodeGraphContext/issues) · [Demo video](https://youtu.be/KYYSdxhg1xU)

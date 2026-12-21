@@ -26,7 +26,7 @@ cgc version
 cgc doctor
 ```
 
-The declared bounds and environment markers in [pyproject.toml](https://github.com/CodeGraphContext/CodeGraphContext/blob/main/pyproject.toml) are authoritative. A separately released driver version is not automatically supported by CGC. Ladybug's current upper bound is deliberate; [issue #1708](https://github.com/CodeGraphContext/CodeGraphContext/issues/1708) tracks the native Python 3.14 validation gate.
+The declared bounds and environment markers in [pyproject.toml](https://github.com/macunha1/CodeGraphContext/blob/main/pyproject.toml) are authoritative. A separately released driver version is not automatically supported by CGC. Ladybug's current upper bound is deliberate; [issue #1708](https://github.com/CodeGraphContext/CodeGraphContext/issues/1708) tracks the native Python 3.14 validation gate.
 
 Native grammars may download on first use. For offline use, follow the [grammar cache instructions](../reference/mcp-operating-notes.md#first-use-grammars-and-offline-work).
 
@@ -110,6 +110,6 @@ backend is configured. Existing contexts and saved backend choices retain their
 engine. A backend switch does not automatically migrate existing data; use
 `cgc bundle migrate` with explicit source and target paths.
 
-This follows `get_database_manager` in [the backend selector](https://github.com/CodeGraphContext/CodeGraphContext/blob/main/src/codegraphcontext/core/__init__.py). Some explicit selections can also fall back when their backend is unavailable. A requested backend name does not prove that it supplied the results: inspect startup diagnostics and `cgc doctor` when validating backend behavior.
+This follows `get_database_manager` in [the backend selector](https://github.com/macunha1/CodeGraphContext/blob/main/src/codegraphcontext/core/__init__.py). Some explicit selections can also fall back when their backend is unavailable. A requested backend name does not prove that it supplied the results: inspect startup diagnostics and `cgc doctor` when validating backend behavior.
 
 Relate reports installation or store errors without silently changing the selected backend. See its [setup, storage and concurrency guide](../guides/relate.md) and the [reproducible database timing suite](https://github.com/CodeGraphContext/CodeGraphContext/tree/main/benchmarks/databases) for workload comparisons.

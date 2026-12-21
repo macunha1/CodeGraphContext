@@ -136,20 +136,20 @@ def _validate_neo4j_credentials(creds):
     return True
 
 
+def _mcp_command() -> tuple[str, list[str]]:
+    """Use the local installation, including when running inside a pipx environment."""
+    if getattr(sys, "frozen", False):
+        return sys.executable, ["mcp", "start"]
+    cgc = shutil.which("cgc")
+    if cgc:
+        return cgc, ["mcp", "start"]
+    # A bare pipx run would fetch the upstream distribution from PyPI.
+    return sys.executable, ["-m", "codegraphcontext", "mcp", "start"]
+
+
 def _generate_mcp_json(creds):
     """Generates and prints the MCP JSON configuration."""
-    cgc_path = shutil.which("cgc")
-    pipx_path = shutil.which("pipx")
-
-    if cgc_path:
-        command = cgc_path
-        args = ["mcp", "start"]
-    elif pipx_path:
-        command = pipx_path
-        args = ["run", "codegraphcontext", "mcp", "start"]
-    else:
-        command = sys.executable
-        args = ["-m", "codegraphcontext", "mcp", "start"]
+    command, args = _mcp_command()
 
     mcp_config = {
         "mcpServers": {
@@ -711,18 +711,7 @@ def configure_mcp_client():
         env_vars[key] = value
     
     # Generate MCP configuration
-    cgc_path = shutil.which("cgc")
-    pipx_path = shutil.which("pipx")
-
-    if cgc_path:
-        command = cgc_path
-        args = ["mcp", "start"]
-    elif pipx_path:
-        command = pipx_path
-        args = ["run", "codegraphcontext", "mcp", "start"]
-    else:
-        command = sys.executable
-        args = ["-m", "codegraphcontext", "mcp", "start"]
+    command, args = _mcp_command()
 
     # Create MCP config with complete env section
     mcp_config = {

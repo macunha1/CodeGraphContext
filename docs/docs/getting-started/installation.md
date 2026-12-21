@@ -1,37 +1,21 @@
-# Ingesting & Installing CodeGraphContext
+# Installing CodeGraphContext
 
-CodeGraphContext (CGC) is packaged as a standard Python utility. The CLI and server components are installed using Python package managers.
+Install this fork from [its repository](https://github.com/macunha1/CodeGraphContext).
+The PyPI package follows the original project's release schedule.
 
----
+## 1. CLI installation
 
-## 1. CLI Installation
+Run one of the following commands from a checkout of the desired revision.
+For a virtual environment, use `python -m pip install .`. For an isolated
+global installation, use `pipx install .`. To run the CLI through uv, use
+`uvx --from . cgc --help`.
 
-### Method A: Execution via `uvx` (Recommended)
-If you use [uv](https://github.com/astral-sh/uv), you can run the CGC CLI on demand without installing it globally:
-
-```bash
-uvx codegraphcontext --help
-```
-
-### Method B: Isolated Global Installation via `pipx`
-To install the CLI in an isolated Python environment and make it globally available:
-
-```bash
-pipx install codegraphcontext
-```
-
-### Method C: Standard Package Installation via `pip`
-To install CGC in your active Python or virtual environment:
-
-```bash
-pip install codegraphcontext
-```
-
----
+Run `cgc version` to check for the fork's `+macunha1` version suffix.
+Use the installed executable's absolute path in your MCP configuration.
 
 ## 2. Database Driver Setup
 
-A standard CGC installation resolves the drivers permitted by its Python and platform dependency markers. Avoid independently upgrading native drivers past CGC's declared bounds; [pyproject.toml](https://github.com/CodeGraphContext/CodeGraphContext/blob/main/pyproject.toml) is authoritative.
+A standard CGC installation resolves the drivers permitted by its Python and platform dependency markers. Avoid independently upgrading native drivers past CGC's declared bounds; [pyproject.toml](https://github.com/macunha1/CodeGraphContext/blob/main/pyproject.toml) is authoritative.
 
 On Windows and on Python 3.10/3.11, CGC includes and selects Relate by default. On Linux/macOS with Python 3.12+, CGC tries available FalkorDB Lite first. If Lite is unavailable, it tries LadybugDB before configured graph servers. KuzuDB requires the optional `kuzu` extra and [explicit legacy selection](../guides/migrate-from-kuzudb.md). Saved choices and existing contexts are preserved. See [Database Backends](../concepts/backends.md) and run `cgc doctor` to verify the actual engine.
 
@@ -47,7 +31,7 @@ Native parser grammars can require a first-use download. Prepare them before an 
 
 ## 3. Configuring the Default Backend
 
-Relate is included on Windows and Python 3.10/3.11. To use it on Linux/macOS with Python 3.12+, install `pip install 'codegraphcontext[relate]'`.
+Relate is included on Windows and Python 3.10/3.11. To use it on Linux/macOS with Python 3.12+, run `python -m pip install '.[relate]'` from the checkout.
 See the [Relate guide](../guides/relate.md) for persistent stores and process ownership.
 
 Set your preferred default database backend in the global configuration:
