@@ -55,6 +55,14 @@ If your shell cannot find `cgc`, check the active environment and its scripts di
 
 ## Connect an AI assistant
 
+For development on this fork, the [Nix and devenv setup](docs/code-intelligence.md)
+starts Serena with a pinned Python language server and runs CodeGraphContext
+from the checkout. Both servers speak MCP over stdio.
+
+```sh
+nix develop --impure --no-update-lock-file --command devenv-flake-tasks run intelligence:ci
+```
+
 To use a smaller catalog alongside Serena, set `CGC_ENABLED_TOOLS` in the
 client's server environment. Preview the selection in the workspace with
 

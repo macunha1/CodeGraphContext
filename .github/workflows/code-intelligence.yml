@@ -1,0 +1,40 @@
+name: Code intelligence
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  intelligence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.9/install
+          extra_nix_config: |
+            accept-flake-config = true
+      - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
+        with:
+          primary-key: >-
+            intelligence-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/code-intelligence.yml') }}-${{
+            hashFiles('flake.lock', 'flake.nix', 'devenv.nix', 'uv.lock') }}
+          restore-prefixes-first-match: >-
+            intelligence-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/code-intelligence.yml') }}-
+          gc-max-store-size-linux: 3G
+      - name: Exercise Serena and CodeGraphContext
+        run: |
+          nix develop --profile "$RUNNER_TEMP/nix-devenv" --impure --no-update-lock-file \
+            --command devenv-flake-tasks run intelligence:ci

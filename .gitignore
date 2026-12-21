@@ -125,3 +125,9 @@ scripts/.agents/
 docs/docs/reference/mcp-catalog.md
 docs/docs/reference/config-defaults.md
 docs/docs/cookbook.md
+
+# Local Nix/devenv state
+/.devenv*
+/.direnv/
+/result
+/result-*
