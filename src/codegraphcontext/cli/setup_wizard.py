@@ -96,8 +96,8 @@ def _save_neo4j_credentials(creds):
     save_config(config, preserve_db_credentials=False)
     
     console.print("\n[bold green]✅ Neo4j setup complete![/bold green]")
-    console.print(f"[cyan]📝 Credentials saved to ~/.codegraphcontext/.env[/cyan]")
-    console.print(f"[cyan]🔧 Default database set to 'neo4j'[/cyan]")
+    console.print("[cyan]📝 Credentials saved to ~/.codegraphcontext/.env[/cyan]")
+    console.print("[cyan]🔧 Default database set to 'neo4j'[/cyan]")
     console.print("\n[dim]You can now use cgc commands with Neo4j:[/dim]")
     console.print("[dim]  • cgc index .          - Index your code[/dim]")
     console.print("[dim]  • cgc find function    - Search your codebase[/dim]")
@@ -381,7 +381,7 @@ def _configure_goose(mcp_config):
                 )
                 return
                 
-            console.print(f"[green]Successfully updated Goose configuration.[/green]")
+            console.print("[green]Successfully updated Goose configuration.[/green]")
         else:
             console.print("[red]Error: Invalid MCP configuration structure.[/red]")
         
@@ -1185,7 +1185,7 @@ def setup_local_binary():
 
     if os_name != "Linux" or not os.path.exists("/etc/debian_version"):
         console.print("[yellow]Automated installer is designed for Debian-based systems (like Ubuntu).[/yellow]")
-        console.print(f"For other systems, please follow the manual installation guide: [bold blue]https://neo4j.com/docs/operations-manual/current/installation/[/bold blue]")
+        console.print("For other systems, please follow the manual installation guide: [bold blue]https://neo4j.com/docs/operations-manual/current/installation/[/bold blue]")
         return
 
     console.print("[bold]Starting automated Neo4j installation for Ubuntu/Debian.[/bold]")
@@ -1221,7 +1221,8 @@ def setup_local_binary():
             {"type": "password", "message": "Confirm the new password:", "name": "password_confirm"},
         ]
         passwords = prompt(questions)
-        if not passwords: return # User cancelled
+        if not passwords:
+            return
         new_password = passwords.get("password")
         if new_password and new_password == passwords.get("password_confirm"):
             break

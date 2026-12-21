@@ -50,6 +50,16 @@ from .cli_helpers import (
 from .hook_manager import HookError, get_hook_status, install_hooks, uninstall_hooks
 from codegraphcontext.core.read_timeout import read_driver
 from codegraphcontext.utils.tool_limits import get_tool_result_limit
+from .simulator import simulate_app
+from .visualizer import (
+    visualize_call_graph,
+    visualize_call_chain,
+    visualize_dependencies,
+    visualize_inheritance_tree,
+    visualize_overrides,
+    visualize_search_results,
+    check_visual_flag,
+)
 
 # Set the log level for the noisy neo4j, asyncio, and urllib3 loggers to keep the output clean.
 # Get the log level from config, defaulting to WARNING
@@ -70,17 +80,6 @@ def _configure_library_loggers():
 
 _configure_library_loggers()
 
-
-# Import visualization module
-from .visualizer import (
-    visualize_call_graph,
-    visualize_call_chain,
-    visualize_dependencies,
-    visualize_inheritance_tree,
-    visualize_overrides,
-    visualize_search_results,
-    check_visual_flag,
-)
 
 # Initialize the Typer app and Rich console for formatted output.
 app = typer.Typer(
@@ -810,8 +809,8 @@ def bundle_export(
             # objects rather than their defaults — same trap the CLI meta-test
             # documents for other commands.
             exclude_labels=[
-                l for l in (exclude_labels if isinstance(exclude_labels, str) else "").split(",")
-                if l.strip()
+                label for label in (exclude_labels if isinstance(exclude_labels, str) else "").split(",")
+                if label.strip()
             ],
         )
         
@@ -1608,7 +1607,7 @@ def doctor():
                     if is_connected:
                         console.print("   [green]✓[/green] FalkorDB remote connection successful")
                     else:
-                        console.print(f"   [red]✗[/red] FalkorDB remote connection failed")
+                        console.print("   [red]✗[/red] FalkorDB remote connection failed")
                         console.print(f"       Reason: {error_msg}")
                         all_checks_passed = False
         elif default_db == "falkordb":
@@ -1661,7 +1660,7 @@ def doctor():
     # 3. Check tree-sitter installation
     console.print("\n[bold]3. Checking Tree-Sitter Installation...[/bold]")
     try:
-        from tree_sitter import Language, Parser
+        from tree_sitter import Language, Parser  # noqa: F401 - probe both required bindings
         console.print("   [green]✓[/green] tree-sitter is installed")
         
         try:
@@ -1800,16 +1799,16 @@ def index(
             try:
                 with open(f, 'r', encoding='utf-8', errors='ignore') as fp:
                     total_lines += len(fp.readlines())
-            except:
-                pass
+            except OSError:
+                continue
 
         console.print("\n[bold cyan]📊 Codebase Summary:[/bold cyan]")
         console.print(f"  • Path indexed     : [green]{path}[/green]")
         console.print(f"  • Python files     : [yellow]{len(py_files)}[/yellow]")
         console.print(f"  • Total lines      : [yellow]{total_lines}[/yellow]")
-        console.print(f"\n  • Run [bold]cgc analyze complexity[/bold] to find complex functions")
-        console.print(f"  • Run [bold]cgc analyze dead-code[/bold] to find unused code")
-        console.print(f"  • Run [bold]cgc list[/bold] to see all indexed repositories")
+        console.print("\n  • Run [bold]cgc analyze complexity[/bold] to find complex functions")
+        console.print("  • Run [bold]cgc analyze dead-code[/bold] to find unused code")
+        console.print("  • Run [bold]cgc list[/bold] to see all indexed repositories")
         console.print("\n[dim]Tip: Use --summarize anytime after indexing to see this.[/dim]")
 
 @app.command()
@@ -2235,13 +2234,18 @@ def find_by_name(
             modules = code_finder.find_by_module_name(name)
             imports = code_finder.find_imports(name)
 
-            for f in funcs: f['type'] = 'Function'
-            for c in classes: c['type'] = 'Class'
-            for v in variables: v['type'] = 'Variable'
-            for m in modules: m['type'] = 'Module'; m['path'] = m.get('name', 'External') # Modules might differ
-            for i in imports: 
-                i['type'] = 'Import'
-                i['name'] = i.get('alias') or i.get('imported_name')
+            for function in funcs:
+                function['type'] = 'Function'
+            for cls in classes:
+                cls['type'] = 'Class'
+            for variable in variables:
+                variable['type'] = 'Variable'
+            for module in modules:
+                module['type'] = 'Module'
+                module['path'] = module.get('name', 'External')
+            for item in imports:
+                item['type'] = 'Import'
+                item['name'] = item.get('alias') or item.get('imported_name')
             
             results.extend(funcs)
             results.extend(classes)
@@ -2263,15 +2267,18 @@ def find_by_name(
         
         elif type.lower() == 'function':
             results = code_finder.find_by_function_name(name, fuzzy_search=fuzzy_search)
-            for r in results: r['type'] = 'Function'
+            for result in results:
+                result['type'] = 'Function'
 
         elif type.lower() == 'class':
             results = code_finder.find_by_class_name(name, fuzzy_search=fuzzy_search)
-            for r in results: r['type'] = 'Class'
+            for result in results:
+                result['type'] = 'Class'
             
         elif type.lower() == 'variable':
             results = code_finder.find_by_variable_name(name)
-            for r in results: r['type'] = 'Variable'
+            for result in results:
+                result['type'] = 'Variable'
 
         elif type.lower() == 'module':
             results = code_finder.find_by_module_name(name)
@@ -2284,7 +2291,8 @@ def find_by_name(
             with read_driver(db_manager).session() as session:
                 res = session.run("MATCH (n:File) WHERE n.name = $name RETURN n.name as name, n.path as path, n.is_dependency as is_dependency", name=name)
                 results = [dict(record) for record in res]
-                for r in results: r['type'] = 'File'
+                for result in results:
+                    result['type'] = 'File'
         
         if not results:
             find_result_console.print(f"[yellow]No code elements found with name '{name}'[/yellow]")
@@ -3860,7 +3868,6 @@ def _write_datasource_graph(ingested: dict, context: Optional[str] = None) -> No
         db_manager.close_driver()
 
 
-from codegraphcontext.cli.simulator import simulate_app
 app.add_typer(simulate_app, name="simulate")
 
 

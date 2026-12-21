@@ -1,7 +1,6 @@
 # src/codegraphcontext/cli/cli_helpers.py
 import asyncio
 import json
-import uuid
 import urllib.parse
 from collections import Counter
 from contextvars import ContextVar
@@ -35,6 +34,7 @@ from ..tools.package_resolver import get_local_package_path
 from ..utils.debug_log import info_logger, warning_logger
 from ..core.database import Neo4jConnectionError
 from ..utils.repo_path import any_repo_matches_path
+from ..viz.server import run_server, set_db_manager
 from .repository_selection import select_repository
 from .config_manager import (
     resolve_context,
@@ -675,7 +675,7 @@ def _print_query_exception(e: Exception, query: str) -> None:
         console.print("[dim]--- Traceback ---[/dim]")
         console.print(f"[dim]{traceback.format_exc()}[/dim]")
 
-    console.print(f"\n[dim]Failed query:[/dim]")
+    console.print("\n[dim]Failed query:[/dim]")
     console.print(f"[dim]  {query}[/dim]")
 
 
@@ -742,10 +742,6 @@ def cypher_helper_visual(query: str, context: Optional[str] = None):
     finally:
         db_manager.close_driver()
 
-
-import uvicorn
-import urllib.parse
-from ..viz.server import run_server, set_db_manager
 
 _OFFLINE_VIZ_DEFAULT_QUERY = """
 MATCH (n)-[r]->(m)
