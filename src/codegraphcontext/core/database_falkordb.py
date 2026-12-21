@@ -232,6 +232,7 @@ class FalkorDBManager:
                             # A wrapper that cannot run RETURN 1 is unusable; raise the
                             # typed error so the caller's fallback logic engages instead
                             # of returning a broken manager.
+                            self._disconnect_pool(self._driver)
                             self._driver = None
                             self._graph = None
                             raise FalkorDBUnavailableError(
@@ -239,27 +240,48 @@ class FalkorDBManager:
                             ) from e
                             
                     except ImportError as e:
+                        self._abort_startup()
                         error_logger(
                             "FalkorDB client is not installed. Install it with:\n"
                             "  pip install falkordblite"
                         )
                         raise ValueError("FalkorDB client missing.") from e
                     except FalkorDBUnavailableError:
+                        # Startup may have spawned a helper before the client
+                        # health check failed. Stop only our owned worker before
+                        # the factory falls back to a different embedded store.
+                        self._abort_startup()
                         FalkorDBManager._failed_configurations.add(self._configuration_key)
                         raise
                     except Exception as e:
+                        self._abort_startup()
                         FalkorDBManager._failed_configurations.add(self._configuration_key)
                         error_logger(f"Failed to initialize FalkorDB: {e}")
                         raise
 
-        if graph_name not in self._graphs:
-            with self._lock:
-                if graph_name not in self._graphs:
-                    self._graphs[graph_name] = self._driver.select_graph(graph_name)
-                    info_logger(f"Selected graph: {graph_name}")
+        with self._lock:
+            graph = self._graphs.get(graph_name)
+            if graph is None:
+                graph = self._driver.select_graph(graph_name)
+                self._graphs[graph_name] = graph
+                info_logger(f"Selected graph: {graph_name}")
 
         # Return a wrapper that provides Neo4j-like session interface
-        return FalkorDBDriverWrapper(self._graphs[graph_name])
+        return FalkorDBDriverWrapper(graph)
+
+    def _abort_startup(self):
+        """Release a failed client's resources without stopping a borrowed server."""
+        try:
+            # shutdown() only stops a still-live worker stored in self._process;
+            # connecting to an existing server never grants that ownership.
+            self.shutdown()
+        except Exception as exc:
+            warning_logger(f"Could not stop failed FalkorDB worker: {exc}")
+        finally:
+            if self._driver is not None:
+                self._disconnect_pool(self._driver)
+            self._driver = None
+            self._graphs = {}
 
     def _ensure_server_running(self):
         """Starts the FalkorDB worker subprocess if not reachable."""
@@ -433,20 +455,21 @@ class FalkorDBManager:
 
     def close_driver(self, *, teardown: bool = False):
         """Closes the connection. Pass teardown=True to stop the worker subprocess."""
-        if self._driver is not None:
-            info_logger("Closing FalkorDB Lite connection")
-            # Dropping the reference alone leaks the underlying redis
-            # connection pool: `connected_clients` on the server grew by one
-            # per get_driver()/close_driver() cycle and never came back down,
-            # which in a long-running MCP server that switches contexts trends
-            # toward the redis `maxclients` limit.
-            self._disconnect_pool(self._driver)
-            self._driver = None
-            self._graph = None
-            self._graphs = {}
-        if teardown:
-            self.shutdown()
-            FalkorDBManager._failed_configurations.discard(self._configuration_key)
+        with self._lock:
+            if self._driver is not None:
+                info_logger("Closing FalkorDB Lite connection")
+                # Dropping the reference alone leaks the underlying redis
+                # connection pool: `connected_clients` on the server grew by one
+                # per get_driver()/close_driver() cycle and never came back down,
+                # which in a long-running MCP server that switches contexts trends
+                # toward the redis `maxclients` limit.
+                self._disconnect_pool(self._driver)
+                self._driver = None
+                self._graph = None
+                self._graphs = {}
+            if teardown:
+                self.shutdown()
+                FalkorDBManager._failed_configurations.discard(self._configuration_key)
 
     @staticmethod
     def _disconnect_pool(driver) -> None:

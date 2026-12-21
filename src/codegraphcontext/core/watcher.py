@@ -5,6 +5,7 @@ It observes directories for changes and triggers updates to the code graph.
 
 import os
 import threading
+import time
 from pathlib import Path
 import typing
 
@@ -15,12 +16,12 @@ from watchdog.events import FileSystemEventHandler
 if typing.TYPE_CHECKING:
     from pathspec import PathSpec
     from ..tools.graph_builder import GraphBuilder
-    from ..core.jobs import JobManager
 
 from .cgcignore import build_ignore_spec
 from ..tools.indexing.constants import DEFAULT_IGNORE_PATTERNS
 from ..cli.config_manager import get_config_value
 from ..utils.debug_log import debug_log, info_logger, error_logger, warning_logger
+from ..utils.path_ignore import ignore_test_files_enabled, is_test_file
 
 
 POLLING_ENV_VAR = "CGC_WATCH_POLLING"
@@ -50,9 +51,11 @@ class RepositoryEventHandler(FileSystemEventHandler):
         self.debounce_interval = debounce_interval
         self.timers = {}
         self._stopped = False
-        # Guards self.timers, and serialises the graph updates that the
-        # per-path debounce timers would otherwise run concurrently.
+        # One pending action per path and one worker per repository, regardless
+        # of event volume. A Timer per path exhausts macOS threads on bursts.
         self._timers_lock = threading.Lock()
+        self._debounce_condition = threading.Condition(self._timers_lock)
+        self._debounce_thread = None
         self._update_lock = threading.RLock()
 
         self.ignore_root = self.repo_path
@@ -63,6 +66,14 @@ class RepositoryEventHandler(FileSystemEventHandler):
         self.all_file_data = []
         self.imports_map = {}
         self._resolution_cache = {}
+
+        # GraphBuilder initializes the schema; every watch mode also needs a
+        # Repository before sync or live updates can attach files to it (#599).
+        self.graph_builder.add_repository_to_graph(
+            self.repo_path,
+            is_dependency=False,
+            preserve_existing=sync_on_start or not perform_initial_scan,
+        )
 
         if sync_on_start:
             self.synchronize_with_disk()
@@ -92,34 +103,33 @@ class RepositoryEventHandler(FileSystemEventHandler):
         path_obj = Path(path).resolve()
         ignore_root = getattr(self, "ignore_root", self.repo_path)
 
-        ignore_dirs_str = get_config_value("IGNORE_DIRS") or ""
-        if ignore_dirs_str:
-            ignore_dirs = {d.strip().lower() for d in ignore_dirs_str.split(",") if d.strip()}
-            try:
-                parts = {p.lower() for p in path_obj.relative_to(ignore_root).parent.parts}
-                if parts.intersection(ignore_dirs):
-                    return True
-            except ValueError:
-                pass
-
-        ignore_spec = getattr(self, "ignore_spec", None)
-        if not ignore_spec:
-            return False
-
         try:
-            rel = path_obj.relative_to(ignore_root).as_posix()
+            relative_path = path_obj.relative_to(ignore_root)
         except ValueError:
             return False
 
-        return ignore_spec.match_file(rel)
+        if ignore_test_files_enabled() and is_test_file(relative_path):
+            return True
 
-    def _is_supported_code_file(self, path: str | Path) -> bool:
+        ignore_dirs_str = get_config_value("IGNORE_DIRS") or ""
+        if ignore_dirs_str:
+            ignore_dirs = {d.strip().lower() for d in ignore_dirs_str.split(",") if d.strip()}
+            parts = {p.lower() for p in relative_path.parent.parts}
+            if parts.intersection(ignore_dirs):
+                return True
+
+        ignore_spec = getattr(self, "ignore_spec", None)
+        return bool(ignore_spec and ignore_spec.match_file(relative_path.as_posix()))
+
+    def _is_supported_code_path(self, path: str | Path) -> bool:
         path_obj = Path(path)
         return (
-            path_obj.is_file()
-            and path_obj.suffix in self.graph_builder.parsers
+            path_obj.suffix in self.graph_builder.parsers
             and not self._should_ignore(path_obj)
         )
+
+    def _is_supported_code_file(self, path: str | Path) -> bool:
+        return Path(path).is_file() and self._is_supported_code_path(path)
 
     def _iter_supported_files(self) -> list[Path]:
         from ..tools.indexing.discovery import discover_files_to_index
@@ -150,8 +160,6 @@ class RepositoryEventHandler(FileSystemEventHandler):
 
         repo_name = self.repo_path.name
         repo_path_str = self.repo_path.resolve().as_posix()
-
-        self.graph_builder.add_repository_to_graph(self.repo_path, is_dependency=False)
 
         for fd in self.all_file_data:
             self.graph_builder.add_file_to_graph(
@@ -203,40 +211,55 @@ class RepositoryEventHandler(FileSystemEventHandler):
         info_logger("Sync complete")
 
     def _debounce(self, event_path, action):
-        # Timers are keyed per path, so N files changed inside the debounce
-        # window fire N handler threads concurrently. Those handlers do
-        # read-modify-write on the shared imports_map and interleave
-        # delete/add/delete_outgoing_calls for overlapping caller sets, so one
-        # can delete edges another just created. A branch switch or `git pull`
-        # is the normal trigger. _handle_modification now takes _update_lock.
-        def _run():
-            # Drop the fired timer: entries were never removed, so self.timers
-            # grew without bound for the life of the watcher.
-            with self._update_lock:
-                with self._timers_lock:
-                    if getattr(self, "_stopped", False) or self.timers.get(event_path) is not timer:
-                        return
-                    del self.timers[event_path]
-                action()
-
-        with self._timers_lock:
-            if getattr(self, "_stopped", False):
+        with self._debounce_condition:
+            if self._stopped:
                 return
-            existing = self.timers.get(event_path)
-            if existing is not None:
-                existing.cancel()
-            timer = threading.Timer(self.debounce_interval, _run)
-            self.timers[event_path] = timer
-        timer.start()
+            self.timers[event_path] = (time.monotonic() + self.debounce_interval, action)
+            if self._debounce_thread is None:
+                self._debounce_thread = threading.Thread(
+                    target=self._run_debounced_actions, name="cgc-watch-debounce", daemon=True,
+                )
+                self._debounce_thread.start()
+            self._debounce_condition.notify()
+
+    def _run_debounced_actions(self):
+        while True:
+            with self._debounce_condition:
+                while not self._stopped:
+                    now = time.monotonic()
+                    ready = [(path, item) for path, item in self.timers.items() if item[0] <= now]
+                    if ready:
+                        break
+                    delay = min((item[0] - now for item in self.timers.values()), default=None)
+                    self._debounce_condition.wait(timeout=delay)
+                if self._stopped:
+                    return
+            # Drain a ready batch without re-scanning the pending map per file.
+            # Events can replace a ready path while a prior update is running;
+            # identity-check it again before taking ownership of its action.
+            for path, item in ready:
+                with self._update_lock:
+                    with self._debounce_condition:
+                        if self._stopped:
+                            return
+                        if self.timers.get(path) is not item:
+                            continue
+                        del self.timers[path]
+                    try:
+                        item[1]()
+                    except Exception as exc:
+                        error_logger(f"Watcher update failed for {path}: {exc}")
 
     def cancel_timers(self):
-        with self._timers_lock:
+        with self._debounce_condition:
             self._stopped = True
-            for t in self.timers.values():
-                t.cancel()
             self.timers.clear()
-        # Timer.cancel() cannot stop a callback that has already begun. Wait
-        # for that callback before allowing unwatch/shutdown to close its DB.
+            self._debounce_condition.notify_all()
+            worker = self._debounce_thread
+        # Join outside _timers_lock: an in-flight callback needs it to finish.
+        # This also drains owned work before unwatch/shutdown closes its DB.
+        if worker is not None and worker is not threading.current_thread():
+            worker.join()
         with self._update_lock:
             pass
 
@@ -442,7 +465,7 @@ class RepositoryEventHandler(FileSystemEventHandler):
             self._debounce(event.src_path, lambda: self._handle_modification(event.src_path))
 
     def on_deleted(self, event):
-        if not event.is_directory:
+        if not event.is_directory and self._is_supported_code_path(event.src_path):
             self._debounce(event.src_path, lambda: self._handle_modification(event.src_path))
 
     def on_moved(self, event):
@@ -454,9 +477,10 @@ class RepositoryEventHandler(FileSystemEventHandler):
         # refactoring session or a `git checkout` between branches accumulated
         # them indefinitely until find_callers started returning dead paths.
         src_path = getattr(event, "src_path", None)
-        if src_path:
+        if src_path and self._is_supported_code_path(src_path):
             self._debounce(src_path, lambda: self._handle_removal(src_path))
-        self._debounce(event.dest_path, lambda: self._handle_modification(event.dest_path))
+        if self._is_supported_code_path(event.dest_path):
+            self._debounce(event.dest_path, lambda: self._handle_modification(event.dest_path))
 
     def _handle_removal(self, path_str):
         """Remove a renamed-away path and recompute consumers of its definitions."""

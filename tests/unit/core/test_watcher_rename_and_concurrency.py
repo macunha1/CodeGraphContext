@@ -13,10 +13,14 @@ from codegraphcontext.core.watcher import RepositoryEventHandler
 def _handler(tmp_path):
     handler = RepositoryEventHandler.__new__(RepositoryEventHandler)
     handler.graph_builder = MagicMock()
+    handler.graph_builder.parsers = {".py": "python"}
     handler.repo_path = Path(tmp_path)
     handler.debounce_interval = 0.01
     handler.timers = {}
     handler._timers_lock = threading.Lock()
+    handler._debounce_condition = threading.Condition(handler._timers_lock)
+    handler._debounce_thread = None
+    handler._stopped = False
     handler._update_lock = threading.RLock()
     handler.imports_map = {}
     handler.all_file_data = []
@@ -56,6 +60,23 @@ def test_on_moved_ignores_directories(tmp_path):
     assert seen == []
 
 
+def test_on_deleted_and_on_moved_skip_non_code_files(tmp_path):
+    handler = _handler(tmp_path)
+    seen = []
+    handler._debounce = lambda path, action: seen.append(path)
+
+    handler.on_deleted(SimpleNamespace(is_directory=False, src_path=str(tmp_path / "app.log")))
+    handler.on_moved(SimpleNamespace(
+        is_directory=False,
+        src_path=str(tmp_path / "build.tmp"),
+        dest_path=str(tmp_path / "build.log"),
+    ))
+    assert seen == []
+
+    handler.on_deleted(SimpleNamespace(is_directory=False, src_path=str(tmp_path / "gone.py")))
+    assert seen == [str(tmp_path / "gone.py")]
+
+
 def test_handle_removal_relinks_after_removing_the_stale_node(tmp_path):
     handler = _handler(tmp_path)
     old = tmp_path / "oldname.py"
@@ -86,6 +107,7 @@ def test_fired_timers_are_removed_from_the_registry(tmp_path):
         time.sleep(0.01)
 
     assert handler.timers == {}, "fired timer left behind in self.timers"
+    handler.cancel_timers()
 
 
 def test_debounce_replaces_a_pending_timer(tmp_path):
@@ -96,6 +118,7 @@ def test_debounce_replaces_a_pending_timer(tmp_path):
     time.sleep(0.3)
 
     assert calls == [2], "the superseded timer should have been cancelled"
+    handler.cancel_timers()
 
 
 def test_modification_handler_is_serialised(tmp_path):
